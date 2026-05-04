@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sürücü Paneli - Smart Naxçıvan</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script> 
+    <style>
+        :root { --bg-color: #f1f5f9; --card-bg: #ffffff; --text-main: #1e293b; --text-muted: #64748b; --primary: #3b82f6; --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --border: #e2e8f0; }
+        body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; background-color: var(--bg-color); color: var(--text-main); }
+        .app-container { max-width: 420px; margin: 0 auto; background: var(--bg-color); min-height: 100vh; position: relative; display: flex; flex-direction: column; }
+        
+        /* Qeydiyyat/Giriş Ekranı */
+        #auth-screen { padding: 30px 20px; }
+        .brand-header { text-align: center; margin-bottom: 30px; }
+        .brand-header i { font-size: 50px; color: var(--primary); margin-bottom: 10px; }
+        .brand-header h1 { margin: 0; font-size: 24px; font-weight: 700; color: var(--text-main); }
+        .brand-header p { margin: 5px 0 0; color: var(--text-muted); font-size: 14px; }
+        
+        .auth-card { background: var(--card-bg); padding: 25px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        
+        .tabs { display: flex; margin-bottom: 20px; background: #f8fafc; border-radius: 12px; padding: 4px; }
+        .tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--text-muted); transition: 0.3s; }
+        .tab.active { background: white; color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
+        .input-group input, .input-group select { width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; background: #f8fafc; box-sizing: border-box; }
+        .input-group input:focus, .input-group select:focus { outline: none; border-color: var(--primary); background: white; }
+        
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px;}
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-google { background: white; color: #334155; border: 1px solid var(--border); }
+        .btn-google img { width: 18px; }
+        
+        /* Dashboard Ekranı */
+        #dashboard { display: none; flex-direction: column; padding: 20px; flex-grow: 1; }
+        .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; width: 100%; }
+        .dash-header h2 { margin: 0; font-size: 20px; }
+        .badge { background: #e0e7ff; color: var(--primary); padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .info-card { background: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 20px; width: 100%; box-sizing: border-box;}
+        .driver-meta { display: flex; flex-direction: column; gap: 5px; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid var(--border); }
+        .driver-meta span { font-size: 14px; color: var(--text-muted); }
+        .driver-meta strong { color: var(--text-main); }
+        
+        .status-container { background: var(--card-bg); border-radius: 16px; padding: 30px 20px; text-align: center; margin-bottom: 20px; border: 2px solid transparent; width: 100%; box-sizing: border-box;}
+        .status-container.active { border-color: var(--success); background: #f0fdf4; }
+        .status-container.paused { border-color: var(--warning); background: #fffbeb; }
+        .status-icon { font-size: 40px; color: var(--text-muted); margin-bottom: 15px; }
+        .status-text { font-size: 18px; font-weight: 700; color: var(--text-muted); margin: 0; }
+        
+        .action-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; width: 100%;}
+        .btn-start { background: var(--success); color: white; }
+        .btn-pause { background: var(--warning); color: white; }
+        .btn-stop { background: var(--danger); color: white; }
+        /* YENİ: Xarab oldu düyməsi və statusu */
+        .btn-broken { background: #475569; color: white; }
+        .status-container.broken { border-color: #475569; background: #f1f5f9; }
+        .logout-link { text-align: center; margin-top: 20px; }
+        .logout-link button { background: none; border: none; color: var(--danger); font-size: 14px; text-decoration: underline; cursor: pointer; font-weight: 600;}
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <div id="auth-screen">
+        <div class="brand-header">
+            <i class="fa-solid fa-bus"></i>
+            <h1>Sürücü Girişi</h1>
+            <p>Smart Naxçıvan İzləmə Sistemi</p>
+        </div>
+        
+        <div class="auth-card">
+            <div class="tabs">
+                <div class="tab active" id="tab-giris" onclick="tabSec('giris')">Giriş Et</div>
+                <div class="tab" id="tab-qeydiyyat" onclick="tabSec('qeydiyyat')">Qeydiyyat</div>
+            </div>
+
+            <div id="form-giris">
+                <div class="input-group">
+                    <label>Email Ünvanı</label>
+                    <input type="email" id="loginEmail" placeholder="ornek@gmail.com">
+                </div>
+                <div class="input-group">
+                    <label>Şifrə</label>
+                    <input type="password" id="loginSifre" placeholder="••••••••">
+                </div>
+                <button class="btn btn-primary" onclick="emailGiris()">Daxil Ol</button>
+            </div>
+
+            <div id="form-qeydiyyat" style="display: none;">
+                <div class="input-group">
+                    <label>Ad və Soyad</label>
+                    <input type="text" id="regAd" placeholder="Akif Abbasov">
+                </div>
+                <div class="input-group">
+                    <label>Telefon</label>
+                    <input type="tel" id="regTel" placeholder="055-XXX-XX-XX">
+                </div>
+                <div class="input-group">
+                    <label>Avtomobilin Nömrəsi (Plaka)</label>
+                    <input type="text" id="regPlaka" placeholder="85-AA-123">
+                </div>
+                <div class="input-group">
+                    <label>Marşrut Xətti</label>
+                    <select id="regAvtobus">
+                        <option value="2">Marşrut № 2</option>
+                        <option value="3">Marşrut № 3</option>
+                        <option value="4">Marşrut № 4</option>
+                        <option value="5">Marşrut № 5</option>
+                        <option value="6">Marşrut № 6</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Email</label>
+                    <input type="email" id="regEmail" placeholder="ornek@gmail.com">
+                </div>
+                <div class="input-group">
+                    <label>Şifrə Təyin Et (Minimum 6 simvol)</label>
+                    <input type="password" id="regSifre" placeholder="Şifrənizi yazın">
+                </div>
+                <button class="btn btn-primary" onclick="emailQeydiyyat()">Hesab Yarat</button>
+            </div>
+
+            <div style="text-align: center; margin: 15px 0; color: var(--text-muted); font-size: 13px;">VƏ YA</div>
+            
+            <button class="btn btn-google" onclick="googleIleGiris()">
+                <i class="fa-brands fa-google" style="color: #ea4335;"></i> Gmail ilə davam et
+            </button>
+        </div>
+    </div>
+
+    <div id="google-setup-screen" style="display: none; padding: 30px 20px;">
+        <div class="auth-card">
+            <h3 style="margin-top:0;">Məlumatları Tamamlayın</h3>
+            <p style="font-size: 13px; color: var(--text-muted);">Sistemdə ilk dəfəsiniz, zəhmət olmasa marşrut məlumatlarınızı daxil edin.</p>
+            <div class="input-group"><label>Telefon</label><input type="tel" id="gTel" placeholder="055-XXX-XX-XX"></div>
+            <div class="input-group"><label>Avtomobil Nömrəsi</label><input type="text" id="gPlaka" placeholder="85-AA-123"></div>
+            <div class="input-group">
+                <label>Marşrut Xətti</label>
+                <select id="gAvtobus">
+                    <option value="2">Marşrut № 2</option>
+                    <option value="3">Marşrut № 3</option>
+                    <option value="4">Marşrut № 4</option>
+                    <option value="5">Marşrut № 5</option>
+                    <option value="6">Marşrut № 6</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="googleMelumatYaddaSaxla()">Yadda Saxla və Başla</button>
+        </div>
+    </div>
+
+    <div id="dashboard">
+        <div class="dash-header">
+            <div style="text-align: left;">
+                <h2 id="dashAvtobus">Marşrut № --</h2>
+                <span id="vaxt" style="font-size: 13px; color: var(--text-muted); font-weight: 500;">00:00</span>
+            </div>
+            <span class="badge" id="dashPlaka">-- -- ---</span>
+        </div>
+        <div class="info-card">
+            <div class="driver-meta">
+                <span>Sürücü: <strong id="dashAd">--</strong></span>
+                <span>Tel: <strong id="dashTel">--</strong></span>
+            </div>
+        </div>
+        
+        <div class="status-container" id="statusQutusu">
+            <i class="fa-solid fa-satellite-dish status-icon" id="statusIkona"></i>
+            <h3 class="status-text" id="statusMetni">Sistem Gözləyir</h3>
+            <p style="font-size: 12px; color: var(--text-muted);" id="statusAltyazi">GPS Başladılanda xəritədə görünəcəksiniz.</p>
+        </div>
+        
+        <div class="action-group">
+            <button class="btn btn-start" id="btnBasla" onclick="sefereBasla()"><i class="fa-solid fa-play"></i> Səfərə Başla</button>
+            
+            <div id="gedenSefereAit" style="display: none; flex-direction: column; gap: 12px; width: 100%;">
+                <button class="btn btn-pause" id="btnFasile" onclick="fasileVer()"><i class="fa-solid fa-pause"></i> Fasilə Ver</button>
+                <button class="btn btn-broken" id="btnXarab" onclick="xarabOldu()"><i class="fa-solid fa-triangle-exclamation"></i> Xarab Oldu</button>
+                <button class="btn btn-stop" onclick="seferiBitir()"><i class="fa-solid fa-square"></i> Növbəni Bitir</button>
+            </div>
+        </div>
+        <div class="logout-link"><button onclick="sistemdenCix()"><i class="fa-solid fa-arrow-right-from-bracket"></i> Hesabdan Çıxış Et</button></div>
+    </div>
+
+</div>
+
+<script>
+    // 1. FİREBASE BAĞLANTISI
+    const firebaseConfig = {
+      apiKey: "AIzaSyCI0YG00WgotK6QlNdrGrO4Q36uY5IrfA8",
+      authDomain: "smartcity-84e10.firebaseapp.com",
+      projectId: "smartcity-84e10",
+      storageBucket: "smartcity-84e10.firebasestorage.app",
+      messagingSenderId: "98550770641",
+      appId: "1:98550770641:web:1271f9836c19b841570ef0",
+      measurementId: "G-8KM813ZPS7"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+    
+    // Qlobal dəyişənlər
+    let currentUserData = null;
+    let gpsIzleyiciId;
+    let sonHereketVaxti = Date.now();
+    let sonLat = null, sonLng = null;
+
+    // 2. TAB (GİRİŞ/QEYDİYYAT) MƏNTİQİ
+    function tabSec(tab) {
+        if(tab === 'giris') {
+            document.getElementById('form-giris').style.display = 'block';
+            document.getElementById('form-qeydiyyat').style.display = 'none';
+            document.getElementById('tab-giris').className = 'tab active';
+            document.getElementById('tab-qeydiyyat').className = 'tab';
+        } else {
+            document.getElementById('form-giris').style.display = 'none';
+            document.getElementById('form-qeydiyyat').style.display = 'block';
+            document.getElementById('tab-giris').className = 'tab';
+            document.getElementById('tab-qeydiyyat').className = 'tab active';
+        }
+    }
+
+    // Telefon və Plaka avtomatik formatlanması
+    document.getElementById('regTel').addEventListener('input', e => { let v = e.target.value.replace(/\D/g,''); if(v.length>3) v=v.substring(0,3)+'-'+v.substring(3); if(v.length>6) v=v.substring(0,7)+'-'+v.substring(7); if(v.length>8) v=v.substring(0,10)+'-'+v.substring(10,12); e.target.value = v; });
+    document.getElementById('gTel').addEventListener('input', e => { let v = e.target.value.replace(/\D/g,''); if(v.length>3) v=v.substring(0,3)+'-'+v.substring(3); if(v.length>6) v=v.substring(0,7)+'-'+v.substring(7); if(v.length>8) v=v.substring(0,10)+'-'+v.substring(10,12); e.target.value = v; });
+    
+    document.getElementById('regPlaka').addEventListener('input', e => { let v = e.target.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase(); if(v.length>2) v=v.substring(0,2)+'-'+v.substring(2); if(v.length>5) v=v.substring(0,5)+'-'+v.substring(5,8); e.target.value = v; });
+    document.getElementById('gPlaka').addEventListener('input', e => { let v = e.target.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase(); if(v.length>2) v=v.substring(0,2)+'-'+v.substring(2); if(v.length>5) v=v.substring(0,5)+'-'+v.substring(5,8); e.target.value = v; });
+
+
+    // 3. FİREBASE AUTHENTICATION (SİSTEMƏ GİRİŞ / QEYDİYYAT)
+
+    function emailQeydiyyat() {
+        let ad = document.getElementById('regAd').value;
+        let tel = document.getElementById('regTel').value;
+        let plaka = document.getElementById('regPlaka').value;
+        let avt = document.getElementById('regAvtobus').value;
+        let email = document.getElementById('regEmail').value;
+        let sifre = document.getElementById('regSifre').value;
+
+        if(!ad || !tel || !plaka || !email || !sifre) { alert("Bütün xanaları doldurun!"); return; }
+
+        auth.createUserWithEmailAndPassword(email, sifre)
+        .then((userCredential) => {
+            let user = userCredential.user;
+            return db.collection('suruculer').doc(user.uid).set({
+                ad: ad, tel: tel, plaka: plaka, avtobus: avt, email: email
+            });
+        })
+        .catch((error) => { alert("Xəta baş verdi: " + error.message); });
+    }
+
+    function emailGiris() {
+        let email = document.getElementById('loginEmail').value;
+        let sifre = document.getElementById('loginSifre').value;
+        if(!email || !sifre) { alert("Email və Şifrəni yazın."); return; }
+
+        auth.signInWithEmailAndPassword(email, sifre)
+        .catch((error) => { alert("Şifrə və ya Email yalnışdır!"); });
+    }
+
+    function googleIleGiris() {
+        var provider = new firebase.auth.GoogleAuthProvider();
+        auth.signInWithPopup(provider).catch((error) => { alert("Google girişi ləğv edildi."); });
+    }
+
+    auth.onAuthStateChanged((user) => {
+        if (user) {
+            db.collection('suruculer').doc(user.uid).get().then((doc) => {
+                if (doc.exists) {
+                    currentUserData = doc.data();
+                    ekraniDeyis('dashboard');
+                    məlumatlariEkranaYaz(currentUserData);
+                } else {
+                    ekraniDeyis('google-setup');
+                }
+            });
+        } else {
+            currentUserData = null;
+            ekraniDeyis('auth');
+            seferiBitir();
+        }
+    });
+
+    function googleMelumatYaddaSaxla() {
+        let tel = document.getElementById('gTel').value;
+        let plaka = document.getElementById('gPlaka').value;
+        let avt = document.getElementById('gAvtobus').value;
+        let user = auth.currentUser;
+
+        if(!tel || !plaka) { alert("Xanaları doldurun!"); return; }
+
+        db.collection('suruculer').doc(user.uid).set({
+            ad: user.displayName, email: user.email, tel: tel, plaka: plaka, avtobus: avt
+        }).then(() => {
+            db.collection('suruculer').doc(user.uid).get().then((doc) => {
+                currentUserData = doc.data();
+                ekraniDeyis('dashboard');
+                məlumatlariEkranaYaz(currentUserData);
+            });
+        });
+    }
+
+    function sistemdenCix() { auth.signOut(); }
+
+    function ekraniDeyis(ekran) {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('google-setup-screen').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'none';
+
+        if(ekran === 'auth') document.getElementById('auth-screen').style.display = 'block';
+        if(ekran === 'google-setup') document.getElementById('google-setup-screen').style.display = 'block';
+        if(ekran === 'dashboard') document.getElementById('dashboard').style.display = 'flex';
+    }
+
+    function məlumatlariEkranaYaz(data) {
+        document.getElementById('dashAd').innerText = data.ad;
+        document.getElementById('dashTel').innerText = data.tel;
+        document.getElementById('dashPlaka').innerText = data.plaka;
+        document.getElementById('dashAvtobus').innerText = "Marşrut № " + data.avtobus;
+    }
+
+    setInterval(() => { document.getElementById('vaxt').innerText = new Date().toLocaleTimeString('az-AZ', {hour: '2-digit', minute:'2-digit'}); }, 1000);
+
+
+    // --- 5. GPS VƏ İZLƏMƏ MƏNTİQİ ---
+
+    function sefereBasla() {
+        if (!navigator.geolocation) { alert("Telefonunuz GPS-i dəstəkləmir!"); return; }
+        
+        let avt = currentUserData.avtobus; 
+        
+        gpsIzleyiciId = navigator.geolocation.watchPosition((position) => {
+            let lat = position.coords.latitude;
+            let lng = position.coords.longitude;
+            
+            // AVTO-SÖNDÜRMƏ ÜÇÜN HƏRƏKƏT YOXLANIŞI
+            if (sonLat !== null && sonLng !== null) {
+                let ferqMetr = mesafeHesabla(sonLat, sonLng, lat, lng);
+                if (ferqMetr > 15) { // Əgər avtobus 15 metrdən çox yerini dəyişibsə, deməli hərəkət edib
+                    sonHereketVaxti = Date.now();
+                    sonLat = lat; sonLng = lng;
+                }
+            } else {
+                sonLat = lat; sonLng = lng;
+                sonHereketVaxti = Date.now();
+            }
+
+            db.collection("avtobuslar").doc(avt).set({
+                lat: lat, lng: lng,
+                plaka: currentUserData.plaka,
+                status: "yolda",
+                sonYenilenme: firebase.firestore.FieldValue.serverTimestamp()
+            }, {merge: true});
+
+            let vaxt = new Date().toLocaleTimeString('az-AZ', { hour12: false });
+            document.getElementById('statusAltyazi').innerHTML = `Son GPS siqnalı: <b style="color:#10b981;">${vaxt}</b>`;
+
+        }, (error) => {
+            document.getElementById('statusAltyazi').innerHTML = "<span style='color:red;'>⚠️ GPS tapılmır və ya icazə yoxdur!</span>";
+        }, { enableHighAccuracy: true });
+
+        document.getElementById('statusQutusu').className = 'status-container active';
+        document.getElementById('statusIkona').className = 'fa-solid fa-satellite-dish status-icon fa-fade';
+        document.getElementById('statusIkona').style.color = 'var(--success)';
+        document.getElementById('statusMetni').innerText = 'Canlı İzlənmədədir';
+        document.getElementById('statusMetni').style.color = 'var(--success)';
+        
+        // İlk anda yazı dəyişir, GPS tapanda saat gələcək
+        document.getElementById('statusAltyazi').innerText = 'Koordinatlar axtarılır...'; 
+        
+        document.getElementById('btnBasla').style.display = 'none';
+        document.getElementById('gedenSefereAit').style.display = 'flex';
+    }
+
+    function fasileVer() {
+        if(gpsIzleyiciId) navigator.geolocation.clearWatch(gpsIzleyiciId);
+        if(currentUserData) db.collection("avtobuslar").doc(currentUserData.avtobus).set({ status: "fasile" }, {merge: true});
+
+        document.getElementById('statusQutusu').className = 'status-container paused';
+        document.getElementById('statusIkona').className = 'fa-solid fa-mug-hot status-icon';
+        document.getElementById('statusIkona').style.color = 'var(--warning)';
+        document.getElementById('statusMetni').innerText = 'Fasilədədir';
+        document.getElementById('statusMetni').style.color = 'var(--warning)';
+        document.getElementById('statusAltyazi').innerText = 'Sistem durduruldu.';
+        document.getElementById('gedenSefereAit').style.display = 'none';
+        document.getElementById('btnBasla').style.display = 'flex';
+        document.getElementById('btnBasla').innerHTML = '<i class="fa-solid fa-play"></i> Fasiləni Bitir';
+    }
+
+    function seferiBitir() {
+        if(gpsIzleyiciId) navigator.geolocation.clearWatch(gpsIzleyiciId);
+        if(currentUserData) db.collection("avtobuslar").doc(currentUserData.avtobus).set({ status: "passiv" }, {merge: true});
+
+        document.getElementById('statusQutusu').className = 'status-container';
+        document.getElementById('statusIkona').className = 'fa-solid fa-satellite-dish status-icon';
+        document.getElementById('statusIkona').style.color = 'var(--text-muted)';
+        document.getElementById('statusMetni').innerText = 'Sistem Gözləyir';
+        document.getElementById('statusMetni').style.color = 'var(--text-muted)';
+        document.getElementById('statusAltyazi').innerText = 'GPS söndürüldü.';
+        document.getElementById('gedenSefereAit').style.display = 'none';
+        document.getElementById('btnBasla').style.display = 'flex';
+        document.getElementById('btnBasla').innerHTML = '<i class="fa-solid fa-play"></i> Səfərə Başla';
+    }
+    // --- YENİ ƏLAVƏLƏR (XARAB OLDU VƏ AVTO-SÖNDÜRMƏ) ---
+
+    // Xarab Oldu düyməsinə basanda işləyəcək funksiya
+    function xarabOldu() {
+        if(gpsIzleyiciId) navigator.geolocation.clearWatch(gpsIzleyiciId);
+        if(currentUserData) db.collection("avtobuslar").doc(currentUserData.avtobus).set({ status: "xarab" }, {merge: true});
+
+        document.getElementById('statusQutusu').className = 'status-container broken';
+        document.getElementById('statusIkona').className = 'fa-solid fa-triangle-exclamation status-icon';
+        document.getElementById('statusIkona').style.color = '#475569';
+        document.getElementById('statusMetni').innerText = 'Marşrut Xarabdır';
+        document.getElementById('statusMetni').style.color = '#475569';
+        document.getElementById('statusAltyazi').innerText = '⚠️ İzlənmə dayandırıldı. Mərkəzə xəbər verildi.';
+        
+        document.getElementById('gedenSefereAit').style.display = 'none';
+        document.getElementById('btnBasla').style.display = 'flex';
+        document.getElementById('btnBasla').innerHTML = '<i class="fa-solid fa-play"></i> Səfərə Yenidən Başla';
+    }
+
+    // Koordinatlar arası məsafəni hesablamaq üçün düstur (Metr ilə)
+    function mesafeHesabla(lat1, lon1, lat2, lon2) {
+        var R = 6371e3; var f1 = lat1 * Math.PI/180; var f2 = lat2 * Math.PI/180;
+        var df = (lat2-lat1) * Math.PI/180; var dl = (lon2-lon1) * Math.PI/180;
+        var a = Math.sin(df/2) * Math.sin(df/2) + Math.cos(f1) * Math.cos(f2) * Math.sin(dl/2) * Math.sin(dl/2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    // Hər 5 dəqiqədən bir yoxlayan Ağıllı Avto-Söndürmə Taymeri
+    setInterval(() => {
+        if (document.getElementById('statusQutusu').classList.contains('active')) { // Əgər səfərdədirsə
+            let kecenVaxtMS = Date.now() - sonHereketVaxti;
+            let birSaatMS = 60 * 60 * 1000; // 1 saat (millihissə ilə)
+            
+            if (kecenVaxtMS > birSaatMS) {
+                alert("Sistem 1 saatdır hərəkətsizlik təsbit etdiyi üçün növbəni avtomatik bitirdi.");
+                seferiBitir();
+            }
+        }
+    }, 5 * 60 * 1000); // 5 dəqiqədən bir arxa planda yoxlayır
+</script>
+</body>
+</html>

@@ -1,0 +1,2995 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Smart Naxçıvan">
+    <link rel="apple-touch-icon" href="icon.png?v=2">
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light only">
+    <title>Naxçıvan Avtobus İzləmə Sistemi - Tam Ağıllı Versiya</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>  <!-- BAX BUNU ƏLAVƏ EDIRSƏN -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    
+    <style>
+        /* ÜMUMİ MƏTNLƏR (İkonları pozmadan!) */
+        body, html { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: #f8fafc; }
+        div, span, p, a, label, h1, h2, h3, h4, h5, h6, li, ul { font-family: 'Montserrat', sans-serif; }
+        button, input, select, textarea { font-family: 'Montserrat', sans-serif; outline: none; }
+        * { outline: none; }
+
+        /* LEAFLET XƏRİTƏSİNİN POPAPLARI ÜÇÜN MƏCBURİ ŞRİFT (Ə hərfinin həlli) */
+        .leaflet-container, .leaflet-popup-content, .leaflet-popup-content-wrapper, .leaflet-tooltip {
+            font-family: 'Montserrat', sans-serif !important;
+        }
+        #xerite { height: 100vh; width: 100%; z-index: 1; position: absolute; top: 0; left: 0; } 
+        .seffaf-ikon { background: transparent; border: none; }
+        .stop-icon.glass {
+            width: 36px; height: 36px; border-radius: 12px;
+            background: rgba(255,255,255,0.1); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+
+        .leaflet-tile { filter: saturate(1.4) contrast(1.15) !important; }
+        .leaflet-overlay-pane svg path { filter: saturate(1.5) drop-shadow(0px 2px 4px rgba(0,0,0,0.3)) !important; }
+        .leaflet-control-zoom { display: none !important; } 
+        .leaflet-bottom.leaflet-left { margin-bottom: 25px !important; margin-left: 10px !important; z-index: 1000; }
+
+        #installBtn { display: none; position: fixed; top: 15px; left: 50%; transform: translateX(-50%); z-index: 9999; background: rgba(15, 23, 42, 0.9); color: white; border: none; padding: 10px 20px; border-radius: 30px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.3); cursor: pointer; align-items: center; gap: 8px; backdrop-filter: blur(5px); transition: 0.3s; }
+        #installBtn:active { transform: translateX(-50%) scale(0.95); }
+        #arama-container { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 420px; z-index: 10000; display: flex; flex-direction: column; justify-content: flex-end; }
+        #historyDropdown { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 15px; box-shadow: 0 -5px 20px rgba(0,0,0,0.2); margin: 0 0 10px 0; padding: 5px 0; list-style: none; max-height: 200px; overflow-y: auto; display: none; flex-direction: column; }
+        #historyDropdown li { padding: 12px 15px; font-size: 14px; color: #1e293b; font-weight: bold; cursor: pointer; border-bottom: 1px solid rgba(0,0,0,0.05); display: flex; align-items: center; gap: 10px; }
+        #historyDropdown li:hover { background: rgba(0,0,0,0.05); }
+        #arama-qutusu { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); padding: 10px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); display: flex; gap: 10px; align-items: center; border: 1px solid rgba(0,0,0,0.1); }
+        #arama-qutusu input { flex: 1; border: none; outline: none; padding: 12px 15px; font-size: 15px; background: #f1f5f9; color: #1e293b; font-weight: bold; border-radius: 15px; font-family: inherit; }
+        #arama-qutusu button { background: #2563eb; color: white; border: none; border-radius: 15px; padding: 12px 20px; font-weight: bold; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 5px; }
+        #arama-qutusu button:hover { background: #1d4ed8; }
+        #arama-qutusu button:active { transform: scale(0.95); }
+        #temizleBtn { background: #ef4444 !important; display: none !important; }
+        #toggleBusesBtn { display: none; position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); z-index: 9999; background: #f59e0b; color: white; border: none; padding: 10px 20px; border-radius: 20px; font-size: 14px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.3); cursor: pointer; align-items: center; gap: 8px; transition: 0.3s; }
+        #toggleBusesBtn:active { transform: translateX(-50%) scale(0.95); }
+
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; font-family: Arial, sans-serif; }
+        .ui-element { pointer-events: auto; }
+
+        /* Sol Panel */
+        #panel-ac-btn { position: absolute; top: 20px; left: 20px; background: white; padding: 12px 20px; border-radius: 8px; border: none; box-shadow: 0 4px 15px rgba(0,0,0,0.15); cursor: pointer; font-size: 15px; font-weight: bold; color: #1e293b; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
+        #left-panel { position: absolute; top: 20px; left: 20px; width: 320px; background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); display: flex; flex-direction: column; overflow: hidden; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s; transform: translateX(-120%); opacity: 0; pointer-events: none; }
+        #left-panel.aciq { transform: translateX(0); opacity: 1; pointer-events: auto; }
+        .panel-header { padding: 18px 20px; font-weight: bold; font-size: 16px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc; }
+        .route-item { display: flex; align-items: center; gap: 15px; padding: 15px 20px; cursor: pointer; border-bottom: 1px solid #f1f5f9; transition: background 0.2s; }
+        .route-item:hover { background: #f0f7ff; padding-left: 25px; }
+        .bus-icon-bg { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; box-shadow: 0 3px 8px rgba(0,0,0,0.2); }
+        .route-info { display: flex; flex-direction: column; gap: 2px; }
+        .back-btn { background: transparent; border: none; color: #2563eb; font-weight: bold; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 0; }
+        .back-btn:hover { color: #1d4ed8; }
+        .detail-body { padding: 20px; }
+        .info-row { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+        .info-icon { width: 36px; height: 36px; background: #e0f2fe; color: #2563eb; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .info-text { display: flex; flex-direction: column; }
+        .info-label { font-size: 12px; color: #64748b; font-weight: bold; text-transform: uppercase; }
+        .info-value { font-size: 15px; color: #1e293b; font-weight: bold; margin-top: 2px; }
+
+        /* Sağ Üst Düymələr */
+        .top-right-controls { position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 10000; }
+        .ayna-btn { background: rgba(255,255,255,0.9); backdrop-filter: blur(5px); border: 1px solid #e2e8f0; padding: 10px 12px; border-radius: 12px; color: #1e293b; font-size: 18px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+        .ayna-btn:hover { background: white; transform: scale(1.05); color: #2563eb; }
+
+        /* Ayarlar və Yardım Modalı Şüşə Ekran */
+        #settings-overlay, #help-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(3px); z-index: 100000; display: none; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        #settings-overlay.aciq, #help-overlay.aciq { display: flex; opacity: 1; pointer-events: auto; }
+        .settings-modal { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(15px); width: 90%; max-width: 320px; border-radius: 20px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid rgba(255,255,255,0.5); pointer-events: auto; }
+        #settings-overlay.aciq .settings-modal, #help-overlay.aciq .settings-modal { transform: scale(1); }
+        .settings-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,0,0,0.1); padding-bottom: 15px; margin-bottom: 15px; font-weight: bold; font-size: 18px; color: #1e293b; }
+        .settings-close { background: #f1f5f9; border: none; width: 30px; height: 30px; border-radius: 50%; color: #64748b; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s; }
+        .settings-close:hover { background: #e2e8f0; color: #ef4444; }
+        .settings-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px dashed rgba(0,0,0,0.05); }
+        .settings-item:last-child { border-bottom: none; }
+        .settings-item span.item-title { font-size: 15px; color: #334155; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+        .settings-btn { background: #f1f5f9; color: #2563eb; border: none; padding: 8px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .settings-btn:hover { background: #e2e8f0; }
+        .settings-select { background: #f1f5f9; border: none; padding: 8px; border-radius: 8px; font-weight: bold; color: #334155; outline: none; cursor: pointer; font-family: inherit; }
+
+        .switch { position: relative; display: inline-block; width: 40px; min-width: 40px; flex-shrink: 0; height: 22px; margin: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .4s; border-radius: 22px; }
+        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+        input:checked + .slider { background-color: #005b9f; }
+        input:checked + .slider:before { transform: translateX(18px); }
+
+        .help-content { display: flex; flex-direction: column; gap: 15px; max-height: 65vh; overflow-y: auto; padding-right: 5px; }
+        .help-row { display: flex; gap: 15px; align-items: center; background: rgba(0,0,0,0.03); padding: 12px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.05); }
+        .help-icon { width: 40px; min-width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 18px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .help-text { font-size: 13.5px; color: #334155; line-height: 1.5; }
+        /* ========================================== */
+        /* MOBİL (TELEFON) ÜÇÜN HƏSSAS DİZAYN (RESPONSIVE) */
+        /* ========================================== */
+        @media screen and (max-width: 600px) {
+            /* 1. Sol Paneli (Marşrutlar) tam ekrana uyğunlaşdır */
+            #left-panel {
+                width: 90%; /* Tam eni tutmasın, kənarlardan azca boşluq qalsın */
+                max-width: 320px; /* Planşetlərdə çox uzanmasın */
+                left: 5%; /* Ekranın tən ortasına gətiririk */
+                top: 70px; /* Üstdəki düymələrin altından başlasın */
+                z-index: 10005; /* Digər hər şeyin üstünə çıxsın */
+            }
+
+            /* Marşrut siyahısının hündürlüyünü azaldırıq ki, ekranı tam kəsməsin */
+            #left-panel #route-list-view > div {
+                max-height: 40vh !important; 
+            }
+
+            /* 2. Sol üst "Marşrutlar" düyməsini azca kiçilt və yerini yığcamla */
+            #panel-ac-btn {
+                top: 15px;
+                left: 15px;
+                padding: 10px 15px;
+                font-size: 14px;
+            }
+
+            /* 3. Sağ üst Ayarlar və Tam Ekran düymələrini yığcamla */
+            .top-right-controls {
+                top: 15px;
+                right: 15px;
+                gap: 8px; /* Aralarındakı boşluğu azaltdıq */
+            }
+            .ayna-btn {
+                padding: 8px 10px;
+                font-size: 16px; /* İkonlar bir az kiçildi */
+            }
+
+            /* 4. Axtarış Qutusunu ekranın eninə uyğunlaşdır və "Tam Ekran" elə */
+            #arama-container {
+                bottom: 20px; /* Aşağıdan bir az yuxarı qaldırdıq */
+                width: 95%; /* Telefondakı enin 95%-ni tutacaq */
+            }
+            #arama-qutusu {
+                padding: 8px; /* İç boşluğu azaltdıq */
+                border-radius: 15px; /* Küncləri daha səliqəli */
+            }
+            #arama-qutusu input {
+                font-size: 14px; /* Yazı ölçüsünü telefon üçün uyğunlaşdırdıq */
+                padding: 10px 12px;
+            }
+            #arama-qutusu button {
+                padding: 10px 15px; /* Düymələr daha rahat basılacaq */
+                font-size: 14px;
+            }
+
+            /* 5. Axtarış tarixçəsi açılan siyahını daha yığcam elə */
+            #historyDropdown {
+                max-height: 150px; /* Çox uzanıb ekranı tutmasın */
+            }
+            #historyDropdown li {
+                padding: 10px 12px;
+                font-size: 13px;
+            }
+
+            /* 6. "Avtobusları Göstər/Gizlət" (Aşağıdakı sarı düymə) yerini dəqiqləşdir */
+            #toggleBusesBtn {
+                bottom: 85px; /* Axtarış qutusunun üstünə çıxmasın deyə yuxarı qaldırdıq */
+                padding: 8px 15px;
+                font-size: 13px;
+            }
+
+            /* 7. Ayarlar və Yardım Modallarını telefona tam oturt */
+            .settings-modal {
+                width: 95%; /* Demək olar ki ekranı tam tutacaq */
+                max-width: none;
+                padding: 15px; /* Daxili boşluğu azaltdıq ki, rahat sığsın */
+            }
+            .settings-header {
+                font-size: 16px; /* Başlıq azca kiçildi */
+            }
+            .help-text {
+                font-size: 12px; /* Təlimat yazıları rahat oxunsun deyə tənzimləndi */
+            }
+
+            /* 8. Leaflet xəritəsinin "Peyk/Küçə" seçici düyməsini axtarışın arxasında qalmasın deyə yuxarı qaldır */
+            .leaflet-bottom.leaflet-left {
+                margin-bottom: 80px !important; 
+            }
+        }
+        /* XƏRİTƏ UZAQLAŞANDA (ZOOM-OUT) İKONLARIN KİÇİLMƏSİ (Göz yormaması üçün) */
+        body.uzag-zoom .stop-icon.glass {
+            width: 10px !important;
+            height: 10px !important;
+            min-width: 10px !important;
+            border-radius: 50% !important; /* Kiçik və səliqəli dairə edirik */
+            border: 1px solid rgba(255,255,255,0.8) !important;
+        }
+        body.uzag-zoom .stop-icon.glass i {
+            display: none !important; /* Dairənin içindəki avtobus şəklini gizlədirik ki, təmiz nöqtə qalsın */
+        }
+        body.uzag-zoom .seffaf-ikon i.fa-bus,
+        body.uzag-zoom .seffaf-ikon i.fa-mug-hot {
+            font-size: 15px !important; /* Hərəkət edən və fasilədə olan avtobusları kiçildir */
+            text-shadow: none !important;
+        }
+        /* RƏY VƏ MÜRACİƏT FORMASI */
+        #feedback-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(3px); z-index: 100000; display: none; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        #feedback-overlay.aciq { display: flex; opacity: 1; pointer-events: auto; }
+        #feedback-overlay .settings-modal { transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); width: 90%; max-width: 400px; padding: 25px; }
+        #feedback-overlay.aciq .settings-modal { transform: scale(1); }
+        
+        .form-container { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+        .form-input { width: 100%; border: none; padding: 14px 15px; font-size: 14px; background: #f1f5f9; color: #1e293b; font-weight: 600; border-radius: 12px; transition: 0.2s; box-sizing: border-box; }
+        .form-input:focus { background: #e2e8f0; box-shadow: inset 0 0 0 2px #3b82f6; }
+        /* YENİ: AĞILLI NÖMRƏ XANASI DİZAYNI */
+        .phone-input-group { display: flex; gap: 8px; width: 100%; }
+        .phone-code-select { width: 35%; border: none; padding: 14px 10px; font-size: 14px; background: #f1f5f9; color: #1e293b; font-weight: 600; border-radius: 12px; transition: 0.2s; outline: none; cursor: pointer; }
+        .phone-code-select:focus { background: #e2e8f0; box-shadow: inset 0 0 0 2px #3b82f6; }
+        .phone-number-input { flex: 1; border: none; padding: 14px 15px; font-size: 14px; background: #f1f5f9; color: #1e293b; font-weight: 600; border-radius: 12px; transition: 0.2s; box-sizing: border-box; outline: none; }
+        .phone-number-input:focus { background: #e2e8f0; box-shadow: inset 0 0 0 2px #3b82f6; }
+        textarea.form-input { resize: none; font-family: inherit; }
+        .form-submit-btn { background: #2563eb; color: white; border: none; padding: 14px; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 5px; }
+        .form-submit-btn:hover { background: #1d4ed8; }
+        .form-submit-btn:active { transform: scale(0.98); }
+        /* BİLDİRİŞLƏR (ZƏNG İKONU VƏ POPAP) ÜÇÜN CSS */
+        .notification-btn { position: relative; }
+        .notification-badge { position: absolute; top: -5px; right: -5px; background: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; font-weight: bold; display: none; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+        .notification-badge.active { display: flex; animation: pulseBadge 2s infinite; }
+        @keyframes pulseBadge { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+        #alerts-modal { position: fixed; top: 70px; right: 20px; width: 320px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(15px); border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); z-index: 100000; border: 1px solid rgba(255,255,255,0.5); display: none; flex-direction: column; opacity: 0; transform: translateY(-20px); transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); max-height: 70vh; }
+        #alerts-modal.aciq { display: flex; opacity: 1; transform: translateY(0); }
+        .alerts-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid rgba(0,0,0,0.05); }
+        .alerts-header h3 { margin: 0; font-size: 16px; color: #1e293b; display: flex; align-items: center; gap: 8px; }
+        .alerts-body { padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .alert-item { background: #fef2f2; border-left: 4px solid #ef4444; padding: 15px; border-radius: 8px; display: flex; flex-direction: column; gap: 5px; position: relative; }
+        .alert-close-btn { position: absolute; top: 10px; right: 10px; background: transparent; border: none; color: #ef4444; font-size: 16px; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; width: 25px; height: 25px; border-radius: 5px; }
+        .alert-close-btn:hover { background: #fee2e2; color: #b91c1c; transform: scale(1.1); }
+        .alert-item h4 { margin: 0; color: #b91c1c; font-size: 14px; display: flex; align-items: center; gap: 5px;}
+        .alert-item p { margin: 0; color: #334155; font-size: 13px; line-height: 1.5; }
+        .alert-time { font-size: 11px; color: #94a3b8; align-self: flex-end; }
+        .no-alerts { text-align: center; padding: 30px 10px; color: #64748b; font-size: 14px; font-weight: 600; }
+       
+        /* AĞILLI AVTOBUS FOKUSU (DÜZƏLDİLMİŞ) */
+        /* AĞILLI AVTOBUS FOKUSU (TƏMİZ) */
+        /* AĞILLI AVTOBUS FOKUSU (TƏMİZ) */
+        /* AĞILLI AVTOBUS FOKUSU (YENİ VƏ TƏHLÜKƏSİZ) */
+        /* AĞILLI AVTOBUS FOKUSU (RƏNGLİ VƏ ŞƏFFAF) */
+        /* AĞILLI AVTOBUS FOKUSU (RƏNGLİ VƏ KİÇİK EFFEKTLİ) */
+        .ghost-bus {
+            transition: opacity 0.5s ease;
+        }
+        .pulse-bus {
+            z-index: 1000 !important; 
+            transition: opacity 0.5s ease;
+        }
+        .pulse-bus i {
+            animation: busScaleGlow 1.5s infinite; /* Sürətini də azca yumşaltdıq */
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.8);
+            display: inline-block;
+        }
+        @keyframes busScaleGlow {
+            0% { transform: scale(1); box-shadow: 0 0 4px rgba(239, 68, 68, 0.5); }
+            50% { transform: scale(1.15); box-shadow: 0 0 12px rgba(239, 68, 68, 1); } /* 1.4 əvəzinə 1.15 etdik */
+            100% { transform: scale(1); box-shadow: 0 0 4px rgba(239, 68, 68, 0.5); }
+        }
+        /* CANLI TRAYEKTORİYA EFFEKTİ */
+        .canli-trayektoriya {
+            stroke-dasharray: 12, 12;
+            animation: xettAxini 1s linear infinite;
+        }
+        @keyframes xettAxini {
+            100% { stroke-dashoffset: -24; }
+        }
+
+        @media screen and (max-width: 600px) {
+            #alerts-modal { width: 90%; left: 5%; top: 70px; right: auto; }
+        }
+        /* --- GİRİŞ VƏ STORY (TƏQDİMAT) DİZAYNI --- */
+        #auth-overlay, #story-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); z-index: 1000000; display: none; justify-content: center; align-items: center; flex-direction: column; }
+        #auth-overlay.aciq, #story-overlay.aciq { display: flex; }
+        
+        .auth-box { background: white; width: 90%; max-width: 350px; padding: 30px 25px; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); text-align: center; }
+        .auth-box img { width: 80px; height: 80px; border-radius: 20px; margin-bottom: 15px; }
+        .auth-box h2 { margin: 0 0 5px 0; font-size: 22px; color: #1e293b; }
+        .auth-box p { font-size: 13px; color: #64748b; margin-bottom: 20px; }
+        
+        .auth-input { width: 100%; padding: 12px 15px; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 14px; margin-bottom: 12px; box-sizing: border-box; background: #f8fafc; font-family: inherit; }
+        .auth-input:focus { border-color: #3b82f6; background: white; }
+        
+        .auth-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: bold; font-size: 15px; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .auth-btn.primary { background: #3b82f6; color: white; }
+        .auth-btn.google { background: white; color: #1e293b; border: 1px solid #e2e8f0; }
+        .auth-btn.apple { background: #0f172a; color: white; }
+        .auth-btn.guest { background: transparent; color: #64748b; text-decoration: underline; margin-top: 10px; }
+        .auth-btn:hover { transform: scale(0.98); }
+
+        /* Story (İnstaqram stili təqdimat) */
+        .story-container { width: 100%; max-width: 400px; height: 100%; max-height: 700px; display: flex; flex-direction: column; color: white; padding: 20px; box-sizing: border-box; position: relative;}
+        .story-bars { display: flex; gap: 5px; margin-bottom: 20px; margin-top: 10px; width: 100%; }
+        .story-bar { flex: 1; height: 4px; background: rgba(255,255,255,0.3); border-radius: 2px; overflow: hidden; }
+        .story-bar-fill { height: 100%; width: 0%; background: white; transition: width 0.3s; }
+        .story-bar.dolu .story-bar-fill { width: 100%; }
+        
+        .story-content { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+        .story-icon { font-size: 80px; margin-bottom: 30px; animation: bounce 2s infinite; }
+        .story-title { font-size: 24px; font-weight: 900; margin-bottom: 15px; }
+        .story-desc { font-size: 15px; line-height: 1.6; color: #cbd5e1; }
+        
+        .story-controls { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; }
+        .story-skip { background: transparent; border: none; color: #94a3b8; font-size: 16px; font-weight: bold; cursor: pointer; padding: 10px; }
+        .story-next { background: white; color: #0f172a; border: none; padding: 12px 25px; border-radius: 20px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .story-next:hover { transform: scale(1.05); }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        /* --- GİRİŞ VƏ STORY (TƏQDİMAT) DİZAYNI --- */
+        #auth-overlay, #story-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); z-index: 1000000; display: none; justify-content: center; align-items: center; flex-direction: column; }
+        #auth-overlay.aciq, #story-overlay.aciq { display: flex; }
+        
+        .auth-box { background: white; width: 90%; max-width: 350px; padding: 30px 25px; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); text-align: center; }
+        .auth-box img { width: 80px; height: 80px; border-radius: 20px; margin-bottom: 15px; }
+        .auth-box h2 { margin: 0 0 5px 0; font-size: 22px; color: #1e293b; }
+        .auth-box p { font-size: 13px; color: #64748b; margin-bottom: 20px; }
+        
+        .auth-input { width: 100%; padding: 12px 15px; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 14px; margin-bottom: 12px; box-sizing: border-box; background: #f8fafc; font-family: inherit; }
+        .auth-input:focus { border-color: #3b82f6; background: white; }
+        
+        .auth-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: bold; font-size: 15px; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .auth-btn.primary { background: #3b82f6; color: white; }
+        .auth-btn.google { background: white; color: #1e293b; border: 1px solid #e2e8f0; }
+        .auth-btn.apple { background: #0f172a; color: white; }
+        .auth-btn.guest { background: transparent; color: #64748b; text-decoration: underline; margin-top: 10px; }
+        .auth-btn:hover { transform: scale(0.98); }
+
+        /* Story (İnstaqram stili təqdimat) */
+        .story-container { width: 100%; max-width: 400px; height: 100%; max-height: 700px; display: flex; flex-direction: column; color: white; padding: 20px; box-sizing: border-box; position: relative;}
+        .story-bars { display: flex; gap: 5px; margin-bottom: 20px; margin-top: 10px; width: 100%; }
+        .story-bar { flex: 1; height: 4px; background: rgba(255,255,255,0.3); border-radius: 2px; overflow: hidden; }
+        .story-bar-fill { height: 100%; width: 0%; background: white; transition: width 0.3s; }
+        .story-bar.dolu .story-bar-fill { width: 100%; }
+        
+        .story-content { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+        .story-icon { font-size: 80px; margin-bottom: 30px; animation: bounce 2s infinite; }
+        .story-title { font-size: 24px; font-weight: 900; margin-bottom: 15px; }
+        .story-desc { font-size: 15px; line-height: 1.6; color: #cbd5e1; }
+        
+        .story-controls { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; }
+        .story-skip { background: transparent; border: none; color: #94a3b8; font-size: 16px; font-weight: bold; cursor: pointer; padding: 10px; }
+        .story-next { background: white; color: #0f172a; border: none; padding: 12px 25px; border-radius: 20px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .story-next:hover { transform: scale(1.05); }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        #profile-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(3px); z-index: 100000; display: none; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        #profile-overlay.aciq { display: flex; opacity: 1; pointer-events: auto; }
+        #profile-overlay .settings-modal { transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: auto; }
+        #profile-overlay.aciq .settings-modal { transform: scale(1); }
+    </style>
+</head>
+<body>
+    <div id="splash" style="position: fixed; inset: 0; width: 100%; height: 100%; background-color: #0f172a; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99999; color: white; transition: opacity 0.5s ease;">
+        <img src="icon.png?v=3" style="width: 180px; height: 180px; border-radius: 45px; margin-bottom: 25px; box-shadow: 0 15px 35px rgba(0,0,0,0.6); object-fit: cover;">
+        <div style="font-family: 'Arial', sans-serif; font-size: 36px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase;">
+            SmartCity<span style="color: #3b82f6;">AZ</span>
+        </div>
+    </div>
+
+    <div id="xerite"></div>
+    
+
+    <div id="ui-layer">
+        
+        <button id="panel-ac-btn" class="ui-element" onclick="solPaneliDeyis()"><i class="fa-solid fa-list-ul"></i> <b id="txt-marsrut-btn">Marşrutlar</b></button>
+        <div id="left-panel" class="ui-element">
+            <div id="route-list-view">
+                <div class="panel-header"><span id="txt-aktiv-m">Aktiv Marşrutlar</span><i class="fa-solid fa-xmark" style="cursor:pointer; color:#64748b;" onclick="solPaneliDeyis()"></i></div>
+                <div style="overflow-y: auto; max-height: 50vh;">
+                    <div class="route-item" onclick="detallariGoster('2')">
+                        <div class="bus-icon-bg" style="background-color: #28a745;"><i class="fa-solid fa-bus"></i></div>
+                        <div class="route-info"><span style="font-weight:900; font-size:16px;" id="txt-r2">2 Nömrə</span><span style="font-size:12px; color:#64748b;" class="txt-m-xetti">Marşrut xətti</span></div>
+                    </div>
+                    <div class="route-item" onclick="detallariGoster('3')">
+                        <div class="bus-icon-bg" style="background-color: #FF0000;"><i class="fa-solid fa-bus"></i></div>
+                        <div class="route-info"><span style="font-weight:900; font-size:16px;" id="txt-r3">3 Nömrə</span><span style="font-size:12px; color:#64748b;" class="txt-m-xetti">Marşrut xətti</span></div>
+                    </div>
+                    <div class="route-item" onclick="detallariGoster('4')">
+                        <div class="bus-icon-bg" style="background-color: #007BFF;"><i class="fa-solid fa-bus"></i></div>
+                        <div class="route-info"><span style="font-weight:900; font-size:16px;" id="txt-r4">4 Nömrə</span><span style="font-size:12px; color:#64748b;" class="txt-m-xetti">Marşrut xətti</span></div>
+                    </div>
+                    <div class="route-item" onclick="detallariGoster('5')">
+                        <div class="bus-icon-bg" style="background-color: #ff8c00;"><i class="fa-solid fa-bus"></i></div>
+                        <div class="route-info"><span style="font-weight:900; font-size:16px;" id="txt-r5">5 Nömrə</span><span style="font-size:12px; color:#64748b;" class="txt-m-xetti">Marşrut xətti</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="route-detail-view" style="display: none;">
+                <div class="panel-header" style="justify-content: flex-start; gap: 15px;">
+                    <button class="back-btn" onclick="geriQayit()"><i class="fa-solid fa-arrow-left"></i> <span id="txt-geri">Geri</span></button>
+                    <div id="detail-header-icon" class="bus-icon-bg" style="width:28px; height:28px; font-size:12px; margin-left:auto;"><i class="fa-solid fa-bus"></i></div>
+                    <span id="detail-title" style="margin-right:auto;">-</span>
+                    <!-- YENİ ƏLAVƏ EDİLƏN X DÜYMƏSİ -->
+                    <i class="fa-solid fa-xmark" style="cursor:pointer; color:#64748b;" onclick="solPaneliDeyis()"></i>
+                </div>
+                <!-- SİLİNƏN MƏLUMATLAR BLOKUNU GERİ QAYTARIQ -->
+                <div class="detail-body">
+                    <div class="info-row"><div class="info-icon"><i class="fa-solid fa-route"></i></div><div class="info-text"><span class="info-label" id="txt-uzunluq">Marşrut Uzunluğu</span><span class="info-value" id="detail-km">-</span></div></div>
+                    <div class="info-row"><div class="info-icon"><i class="fa-regular fa-clock"></i></div><div class="info-text"><span class="info-label" id="txt-saat">İş Saatları</span><span class="info-value" id="detail-saat">-</span></div></div>
+                    <div class="info-row"><div class="info-icon"><i class="fa-solid fa-coins"></i></div><div class="info-text"><span class="info-label" id="txt-qiymet">Gediş Haqqı</span><span class="info-value" id="detail-qiymet">-</span></div></div>
+                </div>
+            </div>
+        </div> <!-- LEFT PANELİN İTMİŞ BAĞLAYICI TEQİ -->
+
+        <div class="top-right-controls ui-element">
+            <button class="ayna-btn notification-btn" onclick="bildirisleriAc()">
+                <i class="fa-solid fa-bell"></i>
+                <div id="bildiris-sayi" class="notification-badge">0</div>
+            </button>
+            <button class="ayna-btn" onclick="ayarlariAc()"><i class="fa-solid fa-gear"></i></button>
+            <button class="ayna-btn" onclick="tamEkran()"><i class="fa-solid fa-expand"></i></button>
+        </div>
+
+        <!-- BİLDİRİŞLƏR MODALI -->
+        <div id="alerts-modal" class="ui-element">
+            <div class="alerts-header">
+                <h3><i class="fa-solid fa-bullhorn" style="color: #ef4444;"></i> Təcili Xəbərdarlıqlar</h3>
+                <button class="settings-close" onclick="bildirisleriBagla()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="alerts-body" id="alerts-siyahisi">
+                <!-- Bildirişlər bura yüklənəcək -->
+                <div class="no-alerts">Yüklənir...</div>
+            </div>
+        </div>
+
+        <!-- AYARLAR MODAL -->
+        <div id="settings-overlay" onclick="if(event.target === this) ayarlariBagla()">
+            <div class="settings-modal ui-element">
+                <div class="settings-header">
+                    <span id="txt-ayarlar"><i class="fa-solid fa-sliders"></i> Tənzimləmələr</span>
+                    <button class="settings-close" onclick="ayarlariBagla()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                
+                <div class="settings-item">
+                    <span class="item-title"><i class="fa-solid fa-bus" style="color: #f59e0b;"></i> <span id="bus-toggle-text">Avtobuslar: Göstər</span></span>
+                    <label class="switch">
+                        <input type="checkbox" id="bus-toggle" checked onchange="butunAvtobuslariDeyis()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                
+                <div class="settings-item">
+                    <span class="item-title"><i class="fa-solid fa-map-pin" style="color: #2563eb;"></i> <span id="toggle-text">Dayanacaqlar: Göstər</span></span>
+                    <label class="switch">
+                        <input type="checkbox" id="dayanacaq-toggle" checked onchange="dayanacaqlariDeyis()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item">
+                    <span class="item-title" id="txt-dil"><i class="fa-solid fa-globe" style="color: #10b981;"></i> Dil Seçimi</span>
+                    <select class="settings-select" id="lang-select" onchange="diliDeyis(this.value)">
+                        <option value="az">AZ</option>
+                        <option value="en">EN</option>
+                        <option value="ru">RU</option>
+                        <option value="tr">TR</option>
+                    </select>
+                </div>
+
+                <div class="settings-item">
+                    <span class="item-title" id="txt-yardim"><i class="fa-solid fa-circle-info" style="color: #8b5cf6;"></i> Yardım</span>
+                    <button class="settings-btn" id="btn-oxu" onclick="yardimiAc()">Oxu</button>
+                </div>
+
+                <div class="settings-item">
+                    <span class="item-title" id="txt-rey"><i class="fa-solid fa-comment-dots" style="color: #ec4899;"></i> Rəy Bildirin</span>
+                    <button class="settings-btn" id="btn-yaz" onclick="reyGonderPaneliAc()">Yaz</button>
+                </div>
+
+                <div class="settings-item" style="border-top: 2px solid rgba(0,0,0,0.1); margin-top: 10px; padding-top: 15px;">
+                    <span class="item-title" id="txt-hesab"><i class="fa-solid fa-user-circle" style="color: #64748b;"></i> Hesabım</span>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="settings-btn" id="btn-profil" onclick="profilAc()" style="background: #e2e8f0; color: #334155;" title="Məlumatları dəyiş"><i class="fa-solid fa-pen"></i></button>
+                        <button class="settings-btn" id="btn-cixis" onclick="hesabdanCix()" style="background: #fee2e2; color: #ef4444;"><i class="fa-solid fa-right-from-bracket"></i> <span id="txt-cixis">Çıxış</span></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- PROFİL (HESAB) MODALI -->
+        <!-- PROFİL (HESAB) MODALI -->
+        <div id="profile-overlay" onclick="if(event.target === this) profilBagla()">
+            <div class="settings-modal ui-element" style="max-width: 320px;">
+                <div class="settings-header">
+                    <span><i class="fa-solid fa-user-shield" style="color: #3b82f6;"></i> Hesab Məlumatları</span>
+                    <button class="settings-close" onclick="profilBagla()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="form-container">
+                    <p style="font-size:13.5px; color:#64748b; margin-top:0; text-align:center;">
+                        Sistemə daxil olduğunuz e-mail:<br>
+                        <b id="current-user-email" style="color:#1e293b; font-size:15px; display:block; margin-top:8px; padding:12px; background:#f1f5f9; border-radius:10px; word-break: break-all;">Yüklənir...</b>
+                    </p>
+                    <hr style="border: 0; border-top: 1px dashed rgba(0,0,0,0.1); width: 100%; margin: 5px 0 10px 0;">
+                    <input type="password" id="new-pass" class="form-input" placeholder="Yeni Şifrə (ən az 6 simvol)">
+                    <button class="form-submit-btn" onclick="profilYenile()"><i class="fa-solid fa-key"></i> Şifrəni Yenilə</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- YARDIM MODALI -->
+        <div id="help-overlay" onclick="if(event.target === this) yardimiBagla()">
+            <div class="settings-modal ui-element" style="max-width: 380px;">
+                <div class="settings-header">
+                    <span id="txt-help-title"><i class="fa-solid fa-circle-question" style="color: #3b82f6;"></i> İstifadə Təlimatı</span>
+                    <button class="settings-close" onclick="yardimiBagla()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="help-content">
+                    <div class="help-row">
+                        <div class="help-icon" style="background:#fef2f2; color:#ef4444;"><i class="fa-solid fa-location-dot"></i></div>
+                        <div class="help-text" id="txt-help-1"><b>Ağıllı Axtarış:</b> Xəritədə hər hansı yerə iki dəfə (və ya basılı tutaraq) toxunun. Sistem sizə avtobusla ən qısa yolu çəkəcək.</div>
+                    </div>
+                    <div class="help-row">
+                        <div class="help-icon" style="background:#f0fdf4; color:#10b981;"><i class="fa-solid fa-bus-simple"></i></div>
+                        <div class="help-text" id="txt-help-2"><b>Canlı İzləmə:</b> Xəritədəki avtobuslara toxunaraq onların real vaxtda harada olduğunu və hara getdiyini izləyin.</div>
+                    </div>
+                    <div class="help-row">
+                        <div class="help-icon" style="background:#eff6ff; color:#3b82f6;"><i class="fa-solid fa-list-ul"></i></div>
+                        <div class="help-text" id="txt-help-3"><b>Marşrut Paneli:</b> Sol üstdəki düymədən avtobusu seçib tam xəttinə, qiymətinə və iş saatlarına baxa bilərsiniz.</div>
+                    </div>
+                    <div class="help-row">
+                        <div class="help-icon" style="background:#fffbeb; color:#f59e0b;"><i class="fa-regular fa-compass"></i></div>
+                        <div class="help-text" id="txt-help-4"><b>Kompas:</b> Sizin məkanınızı göstərən mavi ox, eyni zamanda telefonla hansı tərəfə baxdığınızı da canlı göstərir.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <!-- ONLAYN MÜRACİƏT MODALI -->
+        <div id="feedback-overlay" onclick="if(event.target === this) reyBagla()">
+            <div class="settings-modal ui-element">
+                <div class="settings-header">
+                    <span id="txt-form-title"><i class="fa-solid fa-paper-plane" style="color: #3b82f6;"></i> Onlayn Müraciət</span>
+                    <button class="settings-close" onclick="reyBagla()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="form-container">
+                    <input type="text" id="fb-name" class="form-input" placeholder="Ad, soyad">
+                    <div class="phone-input-group">
+                        <select id="fb-phone-code" class="phone-code-select">
+                            <option value="+994">🇦🇿 +994</option>
+                            <option value="+90">🇹🇷 +90</option>
+                            <option value="+7">🇷🇺 +7</option>
+                            <option value="+1">🇺🇸 +1</option>
+                            
+                        </select>
+                        <input type="tel" id="fb-phone" class="phone-number-input" placeholder="Əlaqə nömrəsi">
+                    </div>
+                    <input type="email" id="fb-email" class="form-input" placeholder="E-mail">
+                    <select id="fb-type" class="form-input">
+                        <option value="Təklif" id="txt-type-1">Təklif</option>
+                        <option value="Şikayət" id="txt-type-2">Şikayət</option>
+                        <option value="Ərizə" id="txt-type-3">Ərizə</option>
+                        <option value="Rəy" id="txt-type-4">Rəy</option>
+                    </select>
+                    <textarea id="fb-message" class="form-input" placeholder="Müraciətin mətni" rows="4"></textarea>
+                    <button class="form-submit-btn" onclick="reyGonder()"><span id="txt-form-submit">Göndər</span> <i class="fa-solid fa-arrow-right"></i></button>
+                </div>
+            </div>
+        </div>
+        <!-- GİRİŞ / QEYDİYYAT EKRANI -->
+        <div id="auth-overlay">
+            <div class="auth-box">
+                <img src="icon.png?v=3" alt="Logo">
+                <div style="text-align: right; margin-bottom: 5px;">
+                    <select id="auth-lang-select" onchange="diliDeyis(this.value); if(document.getElementById('lang-select')) document.getElementById('lang-select').value = this.value; if(document.getElementById('auth-lang-select')) document.getElementById('auth-lang-select').value = this.value;" style="background: transparent; border: 1px solid #e2e8f0; padding: 4px 8px; border-radius: 8px; font-weight: bold; color: #64748b; outline: none; cursor: pointer; font-size: 12px; font-family: inherit;">
+                        <option value="az">AZ</option>
+                        <option value="en">EN</option>
+                        <option value="ru">RU</option>
+                        <option value="tr">TR</option>
+                    </select>
+                </div>
+                <h2 id="txt-xos">Xoş gəldiniz</h2>
+                <p id="txt-qeyd-alt">Sistemə daxil olun və ya qonaq kimi davam edin</p>
+                
+                <input type="email" id="auth-email" class="auth-input" placeholder="E-mail">
+                <input type="password" id="auth-pass" class="auth-input" placeholder="Şifrə">
+                
+                <button class="auth-btn primary" onclick="emailGiris()"><i class="fa-solid fa-right-to-bracket"></i> <span id="txt-daxil-ol">Daxil ol</span></button>
+                
+                <div style="margin-bottom: 15px; font-size: 13px;">
+                    <a href="#" onclick="toggleAuthMode(event)" id="txt-hesab-yox" style="color: #3b82f6; text-decoration: none; font-weight: bold;">Hesabınız yoxdur? Qeydiyyat</a>
+                </div>
+                
+                <div style="margin: 15px 0; color: #94a3b8; font-size: 12px; text-transform: uppercase;">və ya</div>
+                
+                <button class="auth-btn google" onclick="googleGiris()">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" style="width:16px; height:16px; margin:0;"> 
+                    <span id="txt-google-giris">Google ilə giriş</span>
+                </button>
+                <button class="auth-btn apple" onclick="appleGiris()">
+                    <i class="fa-brands fa-apple" style="font-size: 18px;"></i> 
+                    <span id="txt-apple-giris">Apple ilə giriş</span>
+                </button>
+                
+                <button class="auth-btn guest" onclick="qonaqGiris()" id="txt-qonaq">Qonaq kimi davam et</button>
+            </div>
+        </div>
+
+        <!-- TƏQDİMAT (STORY) EKRANI -->
+        <div id="story-overlay">
+            <div class="story-container">
+                <!-- Sol/Sağ oxlar -->
+                <button id="story-prev-btn" onclick="hekayeGeri()" style="position: absolute; left: -10px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: white; font-size: 35px; cursor: pointer; display: none; z-index: 10;"><i class="fa-solid fa-chevron-left"></i></button>
+                <button id="story-next-btn-arrow" onclick="hekayeIleri()" style="position: absolute; right: -10px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: white; font-size: 35px; cursor: pointer; z-index: 10;"><i class="fa-solid fa-chevron-right"></i></button>
+
+                <div class="story-bars" id="story-bars-container">
+                    <div class="story-bar dolu"><div class="story-bar-fill"></div></div>
+                    <div class="story-bar"><div class="story-bar-fill"></div></div>
+                    <div class="story-bar"><div class="story-bar-fill"></div></div>
+                    <div class="story-bar"><div class="story-bar-fill"></div></div>
+                </div>
+                
+                <div class="story-content">
+                    <div class="story-icon" id="story-icon"><i class="fa-solid fa-hand-wave" style="color: #f59e0b;"></i></div>
+                    <div class="story-title" id="story-title">Ağıllı Xəritə</div>
+                    <div class="story-desc" id="story-desc">Xəritədə hər hansı bir yerə toxunun, ən qısa yolu tapaq.</div>
+                </div>
+                
+                <div class="story-controls">
+                    <button class="story-skip" onclick="hekayeniBitir()" id="txt-skip">Keç (Skip)</button>
+                    <button class="story-next" onclick="hekayeIleri()" id="txt-next">Növbəti <i class="fa-solid fa-arrow-right"></i></button>
+                </div>
+            </div>
+        </div>
+
+    <button id="toggleBusesBtn" onclick="toggleRouteBuses()"><i class="fa-solid fa-bus"></i> <span id="txt-avt-show">Avtobusları Göstər</span></button>
+
+    <div id="arama-container">
+        <ul id="historyDropdown"></ul>
+        <div id="arama-qutusu">
+            <input type="text" id="hedefInput" placeholder="Getmək istədiyiniz yeri daxil edin..." autocomplete="off">
+            <button id="axtarBtn" onclick="yeniArama()"><i class="fa-solid fa-location-arrow"></i> <span id="txt-tap">Tap</span></button>
+            <button id="temizleBtn" onclick="yoluTemizle()"><i class="fa-solid fa-times"></i> <span id="txt-sil">Sil</span></button>
+        </div>
+    </div>
+
+    <button id="installBtn"><i class="fa-solid fa-download"></i> <span id="txt-yukle">Tətbiqi Yüklə</span></button>
+
+<script>
+    // Qlobal Dəyişənlər
+    let axtarilanYerQlobal = "";
+    let enYaxsiSecimQlobal = null;
+
+    // --- BEYNƏLXALQ DİL BAZASI (i18n LÜĞƏT) ---
+    // --- BEYNƏLXALQ DİL BAZASI (i18n LÜĞƏT) ---
+    const langDB = {
+        "az": {
+            ayarlar: '<i class="fa-solid fa-sliders"></i> Tənzimləmələr', dil: '<i class="fa-solid fa-globe" style="color: #10b981;"></i> Dil Seçimi',
+            yardim: '<i class="fa-solid fa-circle-info" style="color: #8b5cf6;"></i> Yardım', rey: '<i class="fa-solid fa-comment-dots" style="color: #ec4899;"></i> Rəy Bildirin',
+            oxu: 'Oxu', yaz: 'Yaz', geri: 'Geri', marsrutBtn: 'Marşrutlar', aktivM: 'Aktiv Marşrutlar',
+            axtarPlace: 'Getmək istədiyiniz yeri daxil edin...', tapBtn: 'Tap', silBtn: 'Sil',
+            avtobusGoster: 'Avtobuslar: Göstər', avtobusGizlet: 'Avtobuslar: Gizlət', dayanacaqGoster: 'Dayanacaqlar: Göstər', dayanacaqGizlet: 'Dayanacaqlar: Gizlət',
+            uzunluq: 'Marşrut Uzunluğu', saat: 'İş Saatları', qiymet: 'Gediş Haqqı',
+            helpTitle: '<i class="fa-solid fa-circle-question" style="color: #3b82f6;"></i> İstifadə Təlimatı',
+            help1: '<b>Ağıllı Axtarış:</b> Xəritədə hər hansı yerə iki dəfə toxunun və ya basılı tutun. Sistem sizə avtobusla ən qısa yolu çəkəcək.',
+            help2: '<b>Canlı İzləmə:</b> Xəritədəki avtobuslara toxunaraq onların real vaxtda harada olduğunu izləyin.',
+            help3: '<b>Marşrut Paneli:</b> Sol üstdəki düymədən avtobusu seçib tam xəttinə baxa bilərsiniz.',
+            help4: '<b>Kompas:</b> Sizin məkanınızı göstərən ox həm də telefonla hansı tərəfə baxdığınızı göstərir.',
+            kuce: "Küçə Görünüşü", uydu: "Uydu (Peyk) Görünüşü", nomre: "Nömrə", xett: "Marşrut xətti", nomreliXett: "Nömrəli Xətt",
+            yukle: "Tətbiqi Yüklə", iosAlert: "🍎 iPhone üçün:\nAşağıdakı 'Paylaş' (⬆️) düyməsinə basın və siyahıdan 'Ana Ekrana Əlavə Et' ➕ seçin.", otherAlert: "Brauzerinizin menyusundan 'Ana ekrana əlavə et' seçərək yükləyə bilərsiniz.",
+            dayanacaqPopup: "Dayanacaq", marsrutlarPopup: "Marşrutlar", avtobusPopup: "Nömrəli Avtobus", canliPopup: "CANLI", hedefPopup: "Hədəf", buradanMinin: "🚌 Buradan minin:", buradaDusun: "🛑 Burada düşün", senBurdasan: "Sən buradasan!",
+            formTitle: "Onlayn Müraciət", formName: "Ad, soyad", formPhone: "Əlaqə nömrəsi", formEmail: "E-mail", formType1: "Təklif", formType2: "Şikayət", formType3: "Ərizə", formType4: "Rəy", formMessage: "Müraciətin mətni", formSubmit: "Göndər", formEmpty: "Zəhmət olmasa bütün sahələri doldurun!", reyUgurlu: "Müraciətiniz uğurla göndərildi! Təşəkkür edirik.", reyXeta: "Xəta baş verdi. İnterneti yoxlayın.",
+            xosGeldin: "Xoş gəldiniz", qeydAlt: "Sistemə daxil olun və ya qonaq kimi davam edin", daxilOl: "Daxil ol", qeydiyyat: "Qeydiyyatdan keç", hesabYox: "Hesabınız yoxdur? Qeydiyyat", hesabVar: "Hesabınız var? Daxil olun", qonaqGiris: "Qonaq kimi davam et",
+            skip: "Keç", next: "Növbəti", finish: "Başla",
+            st1T: "SmartCity-ə Xoş gəldiniz!", st1D: "Gəlin tətbiqin imkanları ilə qısaca tanış olaq.",
+            st2T: "Ağıllı Xəritə", st2D: "Xəritədə hər hansı bir yerə 2 dəfə və ya basılı tutaraq toxunun. Sistem sizə ən qısa yolu çəkəcək.",
+            st3T: "Marşrutlar Paneli", st3D: "Sol üstdəki menyudan avtobusları seçərək tam xətti, iş saatlarını və qiyməti görə bilərsiniz.",
+            st4T: "Təcili Xəbərdarlıqlar", st4D: "Sağ üstdəki zəng ikonundan yollardakı tıxac və gecikmə xəbərdarlıqlarını anında oxuyun.", hesab: "Hesabım", cixis: "Çıxış", googleGiris: "Google ilə giriş", appleGiris: "Apple ilə giriş", secilmisMekan: "Xəritədən seçilmiş məkan"
+        },
+        "en": {
+            ayarlar: '<i class="fa-solid fa-sliders"></i> Settings', dil: '<i class="fa-solid fa-globe" style="color: #10b981;"></i> Language',
+            yardim: '<i class="fa-solid fa-circle-info" style="color: #8b5cf6;"></i> Help', rey: '<i class="fa-solid fa-comment-dots" style="color: #ec4899;"></i> Feedback',
+            oxu: 'Read', yaz: 'Write', geri: 'Back', marsrutBtn: 'Routes', aktivM: 'Active Routes',
+            axtarPlace: 'Enter your destination...', tapBtn: 'Find', silBtn: 'Clear',
+            avtobusGoster: 'Buses: Show', avtobusGizlet: 'Buses: Hide', dayanacaqGoster: 'Stops: Show', dayanacaqGizlet: 'Stops: Hide',
+            uzunluq: 'Route Length', saat: 'Working Hours', qiymet: 'Fare',
+            helpTitle: '<i class="fa-solid fa-circle-question" style="color: #3b82f6;"></i> User Guide',
+            help1: '<b>Smart Search:</b> Double tap or long press anywhere on the map. The system will draw the shortest route.',
+            help2: '<b>Live Tracking:</b> Tap the buses on the map to track their real-time location.',
+            help3: '<b>Routes Panel:</b> Select a bus from the top left to see its full route details.',
+            help4: '<b>Compass:</b> The blue arrow showing your location also rotates with you.',
+            kuce: "Street View", uydu: "Satellite View", nomre: "Route", xett: "Bus Line", nomreliXett: "Route",
+            yukle: "Install App", iosAlert: "🍎 For iPhone:\nTap the 'Share' (⬆️) button below and select 'Add to Home Screen' ➕.", otherAlert: "You can install it by selecting 'Add to Home Screen' from your browser menu.",
+            dayanacaqPopup: "Bus Stop", marsrutlarPopup: "Routes", avtobusPopup: "Bus", canliPopup: "LIVE", hedefPopup: "Target", buradanMinin: "🚌 Board here:", buradaDusun: "🛑 Get off here", senBurdasan: "You are here!",
+            formTitle: "Online Application", formName: "Full Name", formPhone: "Phone Number", formEmail: "E-mail", formType1: "Suggestion", formType2: "Complaint", formType3: "Application", formType4: "Feedback", formMessage: "Your message", formSubmit: "Submit", formEmpty: "Please fill in all fields!", reyUgurlu: "Your application was sent successfully! Thank you.", reyXeta: "An error occurred. Check your connection.",
+            xosGeldin: "Welcome", qeydAlt: "Login or continue as guest", daxilOl: "Login", qeydiyyat: "Sign Up", hesabYox: "Don't have an account? Sign up", hesabVar: "Already have an account? Login", qonaqGiris: "Continue as Guest",
+            skip: "Skip", next: "Next", finish: "Start",
+            st1T: "Welcome to SmartCity!", st1D: "Let's take a quick tour of the app features.",
+            st2T: "Smart Map", st2D: "Double tap or long press anywhere on the map. The system will draw the shortest route.",
+            st3T: "Routes Panel", st3D: "Select buses from the top left menu to see the full route, working hours, and fare.",
+            st4T: "Emergency Alerts", st4D: "Read real-time traffic jam and delay alerts from the bell icon on the top right.", hesab: "My Account", cixis: "Logout" ,googleGiris: "Sign in with Google", appleGiris: "Sign in with Apple", secilmisMekan: "Selected location on map"
+        },
+        "ru": {
+            ayarlar: '<i class="fa-solid fa-sliders"></i> Настройки', dil: '<i class="fa-solid fa-globe" style="color: #10b981;"></i> Выбор языка',
+            yardim: '<i class="fa-solid fa-circle-info" style="color: #8b5cf6;"></i> Помощь', rey: '<i class="fa-solid fa-comment-dots" style="color: #ec4899;"></i> Отзыв',
+            oxu: 'Читать', yaz: 'Писать', geri: 'Назад', marsrutBtn: 'Маршруты', aktivM: 'Активные Маршруты',
+            axtarPlace: 'Введите пункт назначения...', tapBtn: 'Найти', silBtn: 'Стереть',
+            avtobusGoster: 'Автобусы: Показ', avtobusGizlet: 'Автобусы: Скрыть', dayanacaqGoster: 'Остановки: Показ', dayanacaqGizlet: 'Остановки: Скрыть',
+            uzunluq: 'Длина маршрута', saat: 'Часы работы', qiymet: 'Стоимость',
+            helpTitle: '<i class="fa-solid fa-circle-question" style="color: #3b82f6;"></i> Инструкция',
+            help1: '<b>Умный поиск:</b> Дважды нажмите или удерживайте в любом месте карты для прокладки маршрута.',
+            help2: '<b>Онлайн-карта:</b> Нажимайте на автобусы, чтобы отслеживать их.',
+            help3: '<b>Маршруты:</b> Выберите автобус слева, чтобы увидеть его маршрут.',
+            help4: '<b>Компас:</b> Синяя стрелка также показывает направление вашего взгляда.',
+            kuce: "Вид улиц", uydu: "Спутник", nomre: "Номер", xett: "Маршрутная линия", nomreliXett: "Линия",
+            yukle: "Установить", iosAlert: "🍎 Для iPhone:\nНажмите кнопку «Поделиться» (⬆️) и выберите «На экран Домой» ➕.", otherAlert: "Вы можете установить его, выбрав «На экран Домой» в меню браузера.",
+            dayanacaqPopup: "Остановка", marsrutlarPopup: "Маршруты", avtobusPopup: "Автобус", canliPopup: "ОНЛАЙН", hedefPopup: "Цель", buradanMinin: "🚌 Садитесь здесь:", здесьВыходите: "🛑 Выходите здесь", buradaDusun: "🛑 Выходите здесь", senBurdasan: "Вы здесь!",
+            formTitle: "Онлайн-заявка", formName: "Ф.И.О.", formPhone: "Номер телефона", formEmail: "E-mail", formType1: "Предложение", formType2: "Жалоба", formType3: "Заявление", formType4: "Отзыв", formMessage: "Текст обращения", formSubmit: "Отправить", formEmpty: "Пожалуйста, заполните все поля!", reyUgurlu: "Ваша заявка успешно отправлена! Спасибо.", reyXeta: "Произошла ошибка. Проверьте интернет.",
+            xosGeldin: "Добро пожаловать", qeydAlt: "Войдите или продолжите как гость", daxilOl: "Войти", qeydiyyat: "Зарегистрироваться", hesabYox: "Нет аккаунта? Регистрация", hesabVar: "Есть аккаунт? Войти", qonaqGiris: "Продолжить как гость",
+            skip: "Пропустить", next: "Далее", finish: "Начать",
+            st1T: "Добро пожаловать в SmartCity!", st1D: "Давайте кратко ознакомимся с возможностями.",
+            st2T: "Умная карта", st2D: "Дважды нажмите или удерживайте в любом месте карты. Система проложит кратчайший маршрут.",
+            st3T: "Панель маршрутов", st3D: "Выберите автобус слева вверху, чтобы увидеть его маршрут, часы работы и цену.",
+            st4T: "Срочные уведомления", st4D: "Читайте оповещения о пробках и задержках в реальном времени через колокольчик справа.", hesab: "Мой аккаунт", cixis: "Выйти" ,googleGiris: "Войти через Google", appleGiris: "Войти через Apple", secilmisMekan: "Выбранное место на карте"
+        },
+        "tr": {
+            ayarlar: '<i class="fa-solid fa-sliders"></i> Ayarlar', dil: '<i class="fa-solid fa-globe" style="color: #10b981;"></i> Dil Seçimi',
+            yardim: '<i class="fa-solid fa-circle-info" style="color: #8b5cf6;"></i> Yardım', rey: '<i class="fa-solid fa-comment-dots" style="color: #ec4899;"></i> Geri Bildirim',
+            oxu: 'Oku', yaz: 'Yaz', geri: 'Geri', marsrutBtn: 'Rotalar', aktivM: 'Aktif Rotalar',
+            axtarPlace: 'Gideceğiniz yeri girin...', tapBtn: 'Bul', silBtn: 'Sil',
+            avtobusGoster: 'Otobüsler: Göster', avtobusGizlet: 'Otobüsler: Gizle', dayanacaqGoster: 'Duraklar: Göster', dayanacaqGizlet: 'Duraklar: Gizle',
+            uzunluq: 'Güzergah Uzunluğu', saat: 'Çalışma Saatleri', qiymet: 'Ücret',
+            helpTitle: '<i class="fa-solid fa-circle-question" style="color: #3b82f6;"></i> Kullanım Kılavuzu',
+            help1: '<b>Akıllı Arama:</b> Haritada herhangi bir yere çift dokunun veya basılı tutun. Sistem en kısa rotayı çizer.',
+            help2: '<b>Canlı Takip:</b> Canlı konumlarını görmek için otobüs ikonlarına dokunun.',
+            help3: '<b>Rota Paneli:</b> Sol üstten bir otobüs seçerek tüm hattını görün.',
+            help4: '<b>Pusula:</b> Konumunuzu gösteren ok, baktığınız yönü de gösterir.',
+            kuce: "Sokak Görünümü", uydu: "Uydu Görünümü", nomre: "Numara", xett: "Otobüs Hattı", nomreliXett: "Numaralı Hat",
+            yukle: "Uygulamayı İndir", iosAlert: "🍎 iPhone için:\nAşağıdaki 'Paylaş' (⬆️) düğmesine dokunun ve 'Ana Ekrana Ekle' ➕ seçeneğini seçin.", otherAlert: "Tarayıcı menünüzden 'Ana Ekrana Ekle'yi seçerek yükleyebilirsiniz.",
+            dayanacaqPopup: "Durak", marsrutlarPopup: "Rotalar", avtobusPopup: "Numaralı Otobüs", canliPopup: "CANLI", hedefPopup: "Hedef", buradanMinin: "🚌 Buradan binin:", buradaDusun: "🛑 Burada inin", senBurdasan: "Buradasınız!",
+            formTitle: "Çevrimiçi Başvuru", formName: "Ad, Soyad", formPhone: "Telefon Numarası", formEmail: "E-posta", formType1: "Öneri", formType2: "Şikayet", formType3: "Dilekçe", formType4: "Geri Bildirim", formMessage: "Mesajınız", formSubmit: "Gönder", formEmpty: "Lütfen tüm alanları doldurun!", reyUgurlu: "Başvurunuz başarıyla gönderildi! Teşekkür ederiz.", reyXeta: "Bir hata oluştu. Lütfen interneti kontrol edin.",
+            xosGeldin: "Hoş Geldiniz", qeydAlt: "Giriş yapın veya misafir olarak devam edin", daxilOl: "Giriş Yap", qeydiyyat: "Kayıt Ol", hesabYox: "Hesabınız yok mu? Kayıt Ol", hesabVar: "Hesabınız var mı? Giriş Yap", qonaqGiris: "Misafir olarak devam et",
+            skip: "Geç", next: "İleri", finish: "Başla",
+            st1T: "SmartCity'ye Hoş Geldiniz!", st1D: "Uygulamanın özelliklerine kısaca göz atalım.",
+            st2T: "Akıllı Harita", st2D: "Haritada herhangi bir yere çift dokunun veya basılı tutun. Sistem size en kısa otobüs rotasını çizecektir.",
+            st3T: "Rota Paneli", st3D: "Sol üstteki menüden otobüsleri seçerek tam hattı, çalışma saatlerini ve ücreti görün.",
+            st4T: "Acil Bildirimler", st4D: "Sağ üstteki zil simgesinden trafik ve gecikme uyarılarını anında okuyun.", hesab: "Hesabım", cixis: "Çıkış Yap", googleGiris: "Google ile giriş yap", appleGiris: "Apple ile giriş yap", secilmisMekan: "Haritadan seçilen konum"
+        }
+    };
+
+    function diliDeyis(dilKodu) {
+        let l = langDB[dilKodu];
+        if (!l) return;
+        
+        let safeSetHTML = (id, html) => { let el = document.getElementById(id); if(el) el.innerHTML = html; };
+        let safeSetText = (id, text) => { let el = document.getElementById(id); if(el) el.innerText = text; };
+
+        safeSetHTML('txt-ayarlar', l.ayarlar); safeSetHTML('txt-dil', l.dil);
+        safeSetHTML('txt-yardim', l.yardim); safeSetHTML('txt-rey', l.rey);
+        safeSetText('btn-oxu', l.oxu); safeSetText('btn-yaz', l.yaz);
+        safeSetText('txt-marsrut-btn', l.marsrutBtn); safeSetText('txt-aktiv-m', l.aktivM);
+        safeSetText('txt-geri', l.geri); safeSetText('txt-uzunluq', l.uzunluq);
+        safeSetText('txt-saat', l.saat); safeSetText('txt-qiymet', l.qiymet);
+        safeSetText('txt-yukle', l.yukle);
+        safeSetHTML('txt-form-title', `<i class="fa-solid fa-paper-plane" style="color: #3b82f6;"></i> ${l.formTitle}`);
+        safeSetText('txt-type-1', l.formType1); safeSetText('txt-type-2', l.formType2); 
+        safeSetText('txt-type-3', l.formType3); safeSetText('txt-type-4', l.formType4);
+        safeSetText('txt-form-submit', l.formSubmit);
+        safeSetText('txt-xos', l.xosGeldin); safeSetText('txt-qeyd-alt', l.qeydAlt);
+        safeSetHTML('txt-daxil-ol', typeof isSignUpMode !== 'undefined' && isSignUpMode ? l.qeydiyyat : l.daxilOl);
+        let hesabYoxBtn = document.getElementById('txt-hesab-yox');
+        if (hesabYoxBtn) hesabYoxBtn.innerText = typeof isSignUpMode !== 'undefined' && isSignUpMode ? l.hesabVar : l.hesabYox;
+        safeSetText('txt-qonaq', l.qonaqGiris);
+        safeSetText('txt-skip', l.skip);
+        safeSetHTML('txt-hesab', `<i class="fa-solid fa-user-circle" style="color: #64748b;"></i> ${l.hesab}`);
+        safeSetText('txt-cixis', l.cixis);
+        safeSetText('txt-google-giris', l.googleGiris);
+        safeSetText('txt-apple-giris', l.appleGiris);
+        
+        let mailInput = document.getElementById('auth-email'); if(mailInput) mailInput.placeholder = "E-mail";
+        let passInput = document.getElementById('auth-pass'); if(passInput) passInput.placeholder = dilKodu==='en'?"Password":dilKodu==='ru'?"Пароль":dilKodu==='tr'?"Şifre":"Şifrə";
+        
+        let fbName = document.getElementById('fb-name'); if(fbName) fbName.placeholder = l.formName;
+        let fbPhone = document.getElementById('fb-phone'); if(fbPhone) fbPhone.placeholder = l.formPhone;
+        let fbEmail = document.getElementById('fb-email'); if(fbEmail) fbEmail.placeholder = l.formEmail;
+        let fbMessage = document.getElementById('fb-message'); if(fbMessage) fbMessage.placeholder = l.formMessage;
+        
+        let hInput = document.getElementById('hedefInput');
+        if(hInput) hInput.placeholder = l.axtarPlace;
+        safeSetText('txt-tap', l.tapBtn); safeSetText('txt-sil', l.silBtn);
+        let btnAvtShow = document.getElementById('txt-avt-show');
+        if (btnAvtShow) {
+            btnAvtShow.innerText = navBusesVisible ? l.avtobusGizlet : l.avtobusGoster;
+        }
+
+        let busCheckbox = document.getElementById('bus-toggle');
+        if(busCheckbox) safeSetText('bus-toggle-text', busCheckbox.checked ? l.avtobusGoster : l.avtobusGizlet);
+
+        let stopCheckbox = document.getElementById('dayanacaq-toggle');
+        if(stopCheckbox) safeSetText('toggle-text', stopCheckbox.checked ? l.dayanacaqGoster : l.dayanacaqGizlet);
+
+        safeSetHTML('txt-help-title', l.helpTitle); safeSetHTML('txt-help-1', l.help1);
+        safeSetHTML('txt-help-2', l.help2); safeSetHTML('txt-help-3', l.help3);
+        safeSetHTML('txt-help-4', l.help4);
+
+        if(typeof mapLayerControl !== 'undefined') {
+            map.removeControl(mapLayerControl);
+            let mapLayers = {};
+            mapLayers[l.kuce] = kucaXeritesi;
+            mapLayers[l.uydu] = uyduXeritesi;
+            mapLayerControl = L.control.layers(mapLayers, null, {position: 'bottomleft'}).addTo(map);
+        }
+
+        let numFormat = (n) => dilKodu === 'en' ? l.nomre + ' ' + n : dilKodu === 'ru' ? n + ' ' + l.nomre : n + ' ' + l.nomre;
+        safeSetText('txt-r2', numFormat(2)); safeSetText('txt-r3', numFormat(3));
+        safeSetText('txt-r4', numFormat(4)); safeSetText('txt-r5', numFormat(5));
+        
+        document.querySelectorAll('.txt-m-xetti').forEach(el => el.innerText = l.xett);
+
+        if(fokuslanmisNomre) {
+            let detailTitle = document.getElementById('detail-title');
+            if(detailTitle) {
+                if(dilKodu === 'en') detailTitle.innerText = l.nomreliXett + " " + fokuslanmisNomre;
+                else if(dilKodu === 'ru') detailTitle.innerText = l.nomreliXett + " " + fokuslanmisNomre;
+                else detailTitle.innerText = fokuslanmisNomre + " " + l.nomreliXett;
+            }
+        }
+
+        // --- Xəritə Popaplarının Canlı Tərcüməsi ---
+        unikalDayanacaqlar.forEach(d => {
+            if(d.marker) {
+                d.marker.setPopupContent(`<div style="text-align:center;"><b>${l.dayanacaqPopup}</b><br>${l.marsrutlarPopup}:<br><b style="font-size:16px; color:#2563eb;">${d.nomreler.join(', ')}</b></div>`);
+            }
+        });
+        
+        aktivAvtobuslar.forEach(a => {
+            let busName = dilKodu === 'en' ? 'Bus ' + a.nomre : dilKodu === 'ru' ? 'Автобус ' + a.nomre : a.nomre + ' ' + l.avtobusPopup;
+            a.marker.setPopupContent(`<b>${busName}</b>`);
+        });
+
+        Object.values(canliAvtobuslar).forEach(a => {
+            let busName = dilKodu === 'en' ? 'Bus ' + a.nomre : dilKodu === 'ru' ? 'Автобус ' + a.nomre : a.nomre + ' ' + l.avtobusPopup;
+            a.marker.setPopupContent(`<b>${busName} (${l.canliPopup})</b>`);
+        });
+
+        if(hedefMarkeri && axtarilanYerQlobal) {
+            // Yoxlayırıq ki, bu yazı sistemin standart "seçilmiş məkan" sözüdür, yoxsa istifadəçinin özünün yazdığı real ünvan?
+            let standartMekandir = Object.values(langDB).some(d => d.secilmisMekan === axtarilanYerQlobal);
+            if (standartMekandir) {
+                axtarilanYerQlobal = l.secilmisMekan; // Əgər standart sözdürsə, dərhal yeni dilə çevir
+            }
+            hedefMarkeri.setPopupContent(`<b>${l.hedefPopup}:</b> ${axtarilanYerQlobal}`);
+        }
+
+        if(menimMarkerim) {
+            menimMarkerim.setPopupContent(`<b>${l.senBurdasan}</b>`);
+        }
+
+        if(enYaxsiSecimQlobal) {
+            let secim = enYaxsiSecimQlobal;
+            let mAd = dilKodu === 'en' ? `Route ${secim.bus}` : dilKodu === 'ru' ? `Маршрут ${secim.bus}` : dilKodu === 'tr' ? `${secim.bus} Numara` : `${secim.bus} Nömrə`;
+            secim.start.marker.setPopupContent(`<b>${l.buradanMinin} ${mAd}</b>`);
+            secim.end.marker.setPopupContent(`<b>${l.buradaDusun}</b>`);
+        }
+
+        localStorage.setItem('secilmisDil', dilKodu);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        let yaddaQalanDil = localStorage.getItem('secilmisDil') || 'az'; 
+        let dilSecici = document.getElementById('lang-select');
+        let authDilSecici = document.getElementById('auth-lang-select');
+        if(dilSecici) dilSecici.value = yaddaQalanDil;
+        if(authDilSecici) authDilSecici.value = yaddaQalanDil;
+        diliDeyis(yaddaQalanDil);
+        
+        // Düymələrin yaddaşdan oxunub bərpa edilməsi
+        let savedStops = localStorage.getItem('smartCityStops');
+        if(savedStops !== null) document.getElementById('dayanacaq-toggle').checked = (savedStops === 'true');
+        
+        let savedBuses = localStorage.getItem('smartCityBuses');
+        if(savedBuses !== null) document.getElementById('bus-toggle').checked = (savedBuses === 'true');
+    });
+
+    // --- AYAR, YARDIM VƏ RƏY PƏNCƏRƏLƏRİ ---
+    function ayarlariAc() { document.getElementById('settings-overlay').classList.add('aciq'); }
+    function ayarlariBagla() { document.getElementById('settings-overlay').classList.remove('aciq'); }
+    function yardimiAc() { ayarlariBagla(); document.getElementById('help-overlay').classList.add('aciq'); }
+    function yardimiBagla() { document.getElementById('help-overlay').classList.remove('aciq'); }
+    
+    // --- FİREBASE RƏY SİSTEMİ ---
+    // --- YENİ FİREBASE RƏY VƏ MÜRACİƏT SİSTEMİ ---
+    window.reyGonderPaneliAc = function() {
+        ayarlariBagla();
+        document.getElementById('feedback-overlay').classList.add('aciq');
+    };
+
+    window.reyBagla = function() {
+        document.getElementById('feedback-overlay').classList.remove('aciq');
+    };
+
+    window.reyGonder = function() {
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+
+        // Məlumatları oxuyuruq və kənar boşluqları (.trim) silirik
+        let ad = document.getElementById('fb-name').value.trim();
+        let telCode = document.getElementById('fb-phone-code').value;
+        let telNumber = document.getElementById('fb-phone').value.trim();
+        let email = document.getElementById('fb-email').value.trim();
+        let nov = document.getElementById('fb-type').value;
+        let mesaj = document.getElementById('fb-message').value.trim();
+
+        // 1. BOŞLUQ YOXLANIŞI
+        if(!ad || !telNumber || !email || !mesaj) {
+            alert(l.formEmpty); return;
+        }
+
+        // 2. E-MAİL FİLTRİ (İçində @ və . olmasını məcbur edirik)
+        let emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+        if (!emailRegex.test(email)) {
+            let emailErr = dilKodu === 'en' ? "Enter a valid email address (e.g. user@gmail.com)" :
+                           dilKodu === 'ru' ? "Введите действительный адрес электронной почты." :
+                           dilKodu === 'tr' ? "Geçerli bir e-posta girin (ör: ad@gmail.com)." :
+                           "Zəhmət olmasa düzgün e-mail ünvanı daxil edin (məs: ad@gmail.com).";
+            alert(emailErr);
+            return;
+        }
+
+        // 3. NÖMRƏ FİLTRİ (Ağıllı yoxlanış)
+        let telTemiz = telNumber.replace(/\s+/g, ''); // Aradakı boşluqları silir
+        let telValid = false;
+        
+        // Hər ölkəyə görə rəqəm sayını fərqli yoxlayırıq:
+        if (telCode === '+994' && /^\d{9}$/.test(telTemiz)) telValid = true; // AZ: Ancaq 9 rəqəm
+        else if (telCode === '+90' && /^\d{10}$/.test(telTemiz)) telValid = true; // TR: Ancaq 10 rəqəm
+        else if (telCode === '+7' && /^\d{10}$/.test(telTemiz)) telValid = true;  // RU: Ancaq 10 rəqəm
+        else if ((telCode === '+1' || telCode === '+44') && /^\d{10,11}$/.test(telTemiz)) telValid = true; // US/UK: 10-11 rəqəm
+
+        if (!telValid) {
+            let telErr = dilKodu === 'en' ? "Enter a valid phone number for the selected country code." :
+                         dilKodu === 'ru' ? "Введите действительный номер для выбранного кода страны." :
+                         dilKodu === 'tr' ? "Seçilen ülke kodu için geçerli bir numara girin." :
+                         "Seçilmiş ölkə kodu üçün düzgün rəqəm daxil edin (məs: AZ üçün sadəcə 9 rəqəm).";
+            alert(telErr);
+            return;
+        }
+
+        let tamNomre = telCode + telTemiz; // Baza üçün Kod+Nömrəni birləşdiririk
+
+        // Hər şey ideal olandan sonra Firebase-ə göndəririk
+        db.collection("reyler").add({
+            adSoyad: ad,
+            nomre: tamNomre, // Artıq +994 və s. ilə birgə gedəcək
+            email: email,
+            nov: nov,
+            mesaj: mesaj,
+            tarix: firebase.firestore.FieldValue.serverTimestamp(),
+            cihaz: navigator.userAgent,
+            dil: dilKodu
+        }).then(() => {
+            alert(l.reyUgurlu);
+            document.getElementById('fb-name').value = "";
+            document.getElementById('fb-phone').value = "";
+            document.getElementById('fb-email').value = "";
+            document.getElementById('fb-message').value = "";
+            reyBagla();
+        }).catch((error) => {
+            console.error("Firebase Xətası: ", error);
+            alert(l.reyXeta);
+        });
+    };
+
+    // --- PWA MƏNTİQİ ---
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (!isStandalone) { installBtn.style.display = 'flex'; }
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+    installBtn.addEventListener('click', async () => {
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+
+        if (deferredPrompt) {
+            deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') installBtn.style.display = 'none'; deferredPrompt = null;
+        } else if (isIOS) { 
+            alert(l.iosAlert);
+        } else { 
+            alert(l.otherAlert); 
+        }
+    });
+
+    // --- FIREBASE VƏ XƏRİTƏ ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyCI0YG00WgotK6QlNdrGrO4Q36uY5IrfA8",
+      authDomain: "smartcity-84e10.firebaseapp.com",
+      projectId: "smartcity-84e10",
+      storageBucket: "smartcity-84e10.firebasestorage.app",
+      messagingSenderId: "98550770641",
+      appId: "1:98550770641:web:1271f9836c19b841570ef0"
+    };
+    firebase.initializeApp(firebaseConfig);
+    
+    const db = firebase.firestore();
+
+    var kucaXeritesi = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+    var uyduXeritesi = L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', { maxZoom: 20, subdomains:['mt0','mt1','mt2','mt3'] });
+    
+    var map = L.map('xerite', { center: [39.2089, 45.4122], zoom: 14, layers: [uyduXeritesi], zoomControl: false });
+    var mapLayerControl = L.control.layers({"Küçə Görünüşü": kucaXeritesi, "Uydu (Peyk) Görünüşü": uyduXeritesi}, null, {position: 'bottomleft'}).addTo(map);
+    
+
+    let popupTimeout;
+    map.on('popupopen', function(e) { clearTimeout(popupTimeout); popupTimeout = setTimeout(() => { map.closePopup(e.popup); }, 2000); });
+
+    let menimMarkerim = null;
+    let sonDerece = 0; 
+
+    let konumIkonu = L.divIcon({
+        html: `
+            <div id="konum-oxu" style="position: absolute; width: 60px; height: 60px; left: -30px; top: -30px; transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); transform-origin: center;">
+                <svg width="60" height="60" viewBox="0 0 60 60">
+                    <defs>
+                        <radialGradient id="isig" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.6"/>
+                            <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <path d="M30,30 L10,0 Q30,-10 50,0 Z" fill="url(#isig)"></path>
+                </svg>
+            </div>
+            <div style="position: absolute; width: 14px; height: 14px; background-color: #3b82f6; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 8px rgba(0,0,0,0.5); left: -10px; top: -10px;"></div>
+        `,
+        className: 'seffaf-ikon', iconSize: [0, 0] 
+    });
+
+    map.locate({ setView: false, maxZoom: 15, enableHighAccuracy: true, watch: true });
+    map.on('locationfound', function(e) {
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+        if (!menimMarkerim) {
+            menimMarkerim = L.marker(e.latlng, { icon: konumIkonu, zIndexOffset: 9999 }).addTo(map).bindPopup(`<b>${l.senBurdasan}</b>`);
+            map.setView(e.latlng, 15);
+            kompasiAktivlesdir();
+        } else { menimMarkerim.setLatLng(e.latlng); }
+    });
+
+    function kompasDondur(e) {
+        let ox = document.getElementById("konum-oxu");
+        if (!ox) return;
+        let yeniDerece = 0;
+        if (e.webkitCompassHeading) { yeniDerece = e.webkitCompassHeading; } 
+        else if (e.absolute === true && e.alpha !== null) { yeniDerece = 360 - e.alpha; } 
+        else if (e.alpha !== null) { yeniDerece = 360 - e.alpha; } 
+        else { return; }
+
+        let ferq = yeniDerece - (sonDerece % 360);
+        if (ferq < -180) ferq += 360;
+        if (ferq > 180) ferq -= 360;
+        sonDerece += ferq;
+        ox.style.transform = `rotate(${sonDerece}deg)`;
+    }
+
+    function kompasiAktivlesdir() {
+        if (window.DeviceOrientationEvent) {
+            window.addEventListener('deviceorientationabsolute', kompasDondur);
+            window.addEventListener('deviceorientation', kompasDondur); 
+        }
+    }
+
+    let kompasIczasiAlindi = false;
+    document.body.addEventListener('click', function() {
+        if (!kompasIczasiAlindi && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission().then(permissionState => {
+                if (permissionState === 'granted') kompasiAktivlesdir();
+            }).catch(console.error);
+            kompasIczasiAlindi = true;
+        }
+    }, { once: true });
+
+    function getDayanacaqIkonu(reng = "rgba(255,255,255,0.1)") {
+        let hoverRengi = reng !== "rgba(255,255,255,0.1)" ? reng : "rgba(37,99,235,0.6)"; 
+        return L.divIcon({
+            html: `
+            <div class="stop-icon glass" 
+                 style="background: ${reng}; width: 24px; height: 24px; border-radius: 8px;" 
+                 onmouseover="this.style.transform='scale(1.15)'; this.style.background='${hoverRengi}';" 
+                 onmouseout="this.style.transform='scale(1)'; this.style.background='${reng}';">
+                <i class="fa-solid fa-bus" style="color: ${reng !== 'rgba(255,255,255,0.1)' ? '#fff' : 'white'}; font-size: 11px;"></i>
+            </div>`,
+            className: 'seffaf-ikon', iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -12]  
+        });
+    }
+    function avtobusFokusunuYenile() {
+        if (!currentNavBus || !enYaxsiSecimQlobal || !navBusesVisible) {
+            aktivAvtobuslar.forEach(avt => {
+                let el = avt.marker.getElement();
+                if (el) { el.classList.remove('ghost-bus', 'pulse-bus'); el.style.opacity = '1'; el.style.display = 'block'; }
+            });
+            if (canliBusYoluLayer) { map.removeLayer(canliBusYoluLayer); canliBusYoluLayer = null; }
+            return;
+        }
+
+        let xettMelumati = avtobusMelumatlari.find(x => x.nomre === currentNavBus);
+        if(!xettMelumati) return; 
+        
+        let startIdx = enYaxsiSecimQlobal.idxStart; 
+        let routeLen = xettMelumati.yol.length;
+        let siraliAvtobuslar = [];
+
+        aktivAvtobuslar.forEach(avt => {
+            if (avt.nomre !== currentNavBus || avt.currentStep === undefined) return; 
+            let steps = (startIdx - avt.currentStep + routeLen) % routeLen;
+            siraliAvtobuslar.push({ avt: avt, steps: steps });
+        });
+
+        siraliAvtobuslar.sort((a, b) => a.steps - b.steps);
+
+        // LİDERİ SEÇİRİK: Əgər adam başqa avtobusa klikləyibsə onu, yoxsa ən yaxınını seç
+        let liderAvtobus = siraliAvtobuslar[0]; 
+        if (kliklenenAvtobus && kliklenenAvtobus.nomre === currentNavBus) {
+            let idx = siraliAvtobuslar.findIndex(s => s.avt === kliklenenAvtobus);
+            if (idx >= 0 && idx < 3) { liderAvtobus = siraliAvtobuslar[idx]; } 
+            else { kliklenenAvtobus = null; } // Əgər kliklənən avtobus artıq gəlib keçdisə (uzaqlaşdısa), yaddaşı sıfırla
+        }
+
+        // Şəffaflıqları və effektləri paylayırıq
+        siraliAvtobuslar.forEach((item, index) => {
+            let el = item.avt.marker.getElement();
+            if (!el) return;
+
+            el.classList.remove('ghost-bus', 'pulse-bus');
+            el.style.display = 'block'; 
+
+            if (item === liderAvtobus) {
+                // Focuslanan avtobus (kliklenen və ya avtomatik ən yaxın olan)
+                el.classList.add('pulse-bus'); el.style.opacity = '1';
+            } else if (index === 0 || index === 1) {
+                el.classList.add('ghost-bus'); el.style.opacity = '1';
+            } else if (index === 2) {
+                el.classList.add('ghost-bus'); el.style.opacity = '0.75';
+            } else {
+                el.classList.add('ghost-bus'); el.style.opacity = '0'; el.style.display = 'none'; 
+            }
+        });
+
+        // XƏTTİN ÇƏKİLMƏSİ
+        if (liderAvtobus) {
+            let p = liderAvtobus.avt.currentStep;
+            let h = startIdx;
+            let yolArreyi = xettMelumati.yol;
+            let canliCoords = [];
+            let qoruma = 0;
+
+            while (p !== h && qoruma < yolArreyi.length) {
+                canliCoords.push([yolArreyi[p][0], yolArreyi[p][1]]);
+                p = (p + 1) % yolArreyi.length;
+                qoruma++;
+            }
+            canliCoords.push([yolArreyi[h][0], yolArreyi[h][1]]);
+
+            if (!canliBusYoluLayer) {
+                canliBusYoluLayer = L.polyline(canliCoords, {
+                    color: xettMelumati.reng, 
+                    weight: 6, 
+                    opacity: 0.9,
+                    className: 'canli-trayektoriya' 
+                }).addTo(map);
+            } else {
+                canliBusYoluLayer.setLatLngs(canliCoords);
+            }
+        }
+    }
+    function mesafeHesabla(lat1, lon1, lat2, lon2) {
+        var R = 6371e3; var f1 = lat1 * Math.PI/180; var f2 = lat2 * Math.PI/180;
+        var df = (lat2-lat1) * Math.PI/180; var dl = (lon2-lon1) * Math.PI/180;
+        var a = Math.sin(df/2) * Math.sin(df/2) + Math.cos(f1) * Math.cos(f2) * Math.sin(dl/2) * Math.sin(dl/2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    function realYoluSeliqeliEt(noqteler, sixliq) {
+        let tamYol = [];
+        for (let i = 0; i < noqteler.length - 1; i++) {
+            let start = noqteler[i]; let end = noqteler[i+1];
+            for (let j = 0; j < sixliq; j++) tamYol.push([start[0] + (end[0] - start[0]) * (j / sixliq), start[1] + (end[1] - start[1]) * (j / sixliq)]);
+        }
+        tamYol.push([noqteler[noqteler.length - 1][0], noqteler[noqteler.length - 1][1]]);
+        return tamYol;
+    }
+
+    // ==========================================
+    // KOORDİNATLAR BAZASI
+    // Aşağıdakı "X" lərin yerinə öz koordinatlarını qoy:
+    // ==========================================
+    const dataYol2 = [
+[39.197885, 45.409531, "dayanacaq"], [39.198076, 45.409510, "donge"], [39.198284, 45.409459, "donge"], [39.198441, 45.409417, "donge"],
+[39.198589, 45.409366, "donge"], [39.198757, 45.409322, "donge"], [39.198895, 45.409295, "donge"], [39.199068, 45.409289, "donge"],
+[39.199227, 45.409291, "donge"], [39.199363, 45.409287, "donge"], [39.199481, 45.409273, "donge"], [39.199601, 45.409260, "donge"],
+[39.199695, 45.409245, "donge"], [39.199792, 45.409222, "donge"], [39.199947, 45.409193, "donge"], [39.200147, 45.409159, "donge"],
+[39.200276, 45.409149, "donge"], [39.200474, 45.409149, "donge"], [39.200716, 45.409143, "donge"], [39.200878, 45.409132, "donge"],
+[39.201110, 45.409102, "donge"], [39.201380, 45.409053, "donge"], [39.201615, 45.409006, "donge"], [39.201763, 45.408988, "donge"],
+[39.201917, 45.408990, "donge"], [39.202097, 45.409005, "donge"], [39.202285, 45.409009, "donge"], [39.202420, 45.409012, "donge"],
+[39.202476, 45.409024, "donge"], [39.202509, 45.409048, "donge"], [39.202539, 45.409080, "donge"], [39.202571, 45.409115, "donge"],
+[39.202587, 45.409158, "donge"], [39.202606, 45.409232, "donge"], [39.202610, 45.409300, "donge"], [39.202600, 45.409397, "donge"],
+[39.202570, 45.409554, "dayanacaq"], [39.202532, 45.409702, "donge"], [39.202485, 45.409874, "donge"], [39.202423, 45.410039, "donge"],
+[39.202344, 45.410204, "donge"], [39.202230, 45.410374, "donge"], [39.202122, 45.410504, "donge"], [39.202006, 45.410639, "donge"],
+[39.201332, 45.411233, "donge"], [39.201182, 45.411380, "donge"], [39.201012, 45.411587, "donge"], [39.200817, 45.411844, "donge"],
+[39.200628, 45.412107, "donge"], [39.200476, 45.412336, "dayanacaq"], [39.200377, 45.412500, "donge"], [39.200276, 45.412731, "donge"],
+[39.200170, 45.412991, "donge"], [39.200071, 45.413299, "donge"], [39.199991, 45.413629, "donge"], [39.199931, 45.414026, "donge"],
+[39.199907, 45.414253, "donge"], [39.199901, 45.414571, "donge"], [39.199926, 45.414986, "donge"], [39.199987, 45.415840, "donge"],
+[39.200054, 45.416730, "donge"], [39.200092, 45.417128, "donge"], [39.200096, 45.417214, "donge"], [39.200091, 45.417268, "donge"],
+[39.200077, 45.417324, "donge"], [39.200059, 45.417363, "donge"], [39.200029, 45.417413, "donge"], [39.199970, 45.417482, "donge"],
+[39.199844, 45.417589, "donge"], [39.199683, 45.417716, "donge"], [39.199604, 45.417775, "donge"], [39.199543, 45.417809, "dayanacaq"],
+[39.199415, 45.417915, "donge"], [39.199281, 45.418016, "donge"], [39.199047, 45.418209, "donge"], [39.198885, 45.418336, "donge"],
+[39.198714, 45.418466, "donge"], [39.198540, 45.418595, "donge"], [39.198369, 45.418715, "donge"], [39.198190, 45.418838, "donge"],
+[39.198005, 45.418989, "donge"], [39.197763, 45.419176, "donge"], [39.197540, 45.419333, "donge"], [39.197345, 45.419479, "donge"],
+[39.197164, 45.419621, "donge"], [39.196913, 45.419809, "donge"], [39.196814, 45.419930, "donge"], [39.196643, 45.420054, "donge"],
+[39.196476, 45.420175, "donge"], [39.196261, 45.420313, "donge"], [39.196043, 45.420463, "donge"], [39.195732, 45.420673, "donge"],
+[39.195495, 45.420842, "donge"], [39.195321, 45.420957, "donge"], [39.195074, 45.421130, "donge"], [39.194803, 45.421338, "donge"],
+[39.194568, 45.421499, "donge"], [39.194335, 45.421673, "donge"], [39.194295, 45.421719, "donge"], [39.194262, 45.421788, "donge"],
+[39.194245, 45.421869, "donge"], [39.194247, 45.421951, "donge"], [39.194258, 45.422080, "donge"], [39.194294, 45.422234, "donge"],
+[39.194330, 45.422357, "donge"], [39.194362, 45.422456, "donge"], [39.194396, 45.422574, "donge"], [39.194444, 45.422720, "donge"],
+[39.194488, 45.422867, "donge"], [39.194534, 45.423018, "dayanacaq"], [39.194584, 45.423187, "donge"], [39.194653, 45.423404, "donge"],
+[39.194753, 45.423717, "donge"], [39.194835, 45.423969, "donge"], [39.194923, 45.424252, "donge"], [39.195030, 45.424599, "donge"],
+[39.195132, 45.424928, "donge"], [39.195213, 45.425155, "donge"], [39.195277, 45.425352, "donge"], [39.195349, 45.425584, "donge"],
+[39.195442, 45.425902, "donge"], [39.195606, 45.426482, "donge"], [39.195681, 45.426718, "donge"], [39.195742, 45.426948, "donge"],
+[39.195813, 45.427197, "donge"], [39.195852, 45.427330, "donge"], [39.195863, 45.427385, "donge"], [39.195871, 45.427441, "donge"],
+[39.195867, 45.427503, "donge"], [39.195803, 45.427825, "donge"], [39.195783, 45.427884, "donge"], [39.195749, 45.427968, "donge"],
+[39.195714, 45.428029, "donge"], [39.195660, 45.428093, "donge"], [39.195599, 45.428148, "donge"], [39.195458, 45.428210, "donge"],
+[39.195142, 45.428348, "donge"], [39.194835, 45.428467, "donge"], [39.194582, 45.428549, "donge"], [39.194543, 45.428580, "donge"],
+[39.194532, 45.428608, "donge"], [39.194532, 45.428627, "donge"], [39.194542, 45.428645, "donge"], [39.194564, 45.428659, "donge"],
+[39.194591, 45.428662, "donge"], [39.194623, 45.428660, "donge"], [39.194666, 45.428658, "donge"], [39.194698, 45.428651, "donge"],
+[39.194752, 45.428639, "dayanacaq"], [39.194894, 45.428585, "donge"], [39.195099, 45.428498, "donge"], [39.195489, 45.428337, "donge"],
+[39.195688, 45.428251, "donge"], [39.195797, 45.428215, "donge"], [39.195879, 45.428197, "donge"], [39.195965, 45.428188, "donge"],
+[39.196055, 45.428163, "donge"], [39.196295, 45.428069, "donge"], [39.196461, 45.427990, "donge"], [39.196612, 45.427935, "donge"],
+[39.196883, 45.427831, "donge"], [39.197024, 45.427775, "dayanacaq"], [39.197296, 45.427656, "donge"], [39.197600, 45.427539, "donge"],
+[39.197950, 45.427396, "donge"], [39.198307, 45.427274, "donge"], [39.198690, 45.427115, "donge"], [39.199168, 45.426919, "donge"],
+[39.199638, 45.426744, "dayanacaq"], [39.200084, 45.426560, "donge"], [39.200630, 45.426348, "donge"], [39.201028, 45.426183, "donge"],
+[39.201378, 45.426057, "donge"], [39.201653, 45.425944, "donge"], [39.202009, 45.425798, "donge"], [39.202289, 45.425683, "donge"],
+[39.202313, 45.425680, "donge"], [39.202336, 45.425684, "donge"], [39.202358, 45.425696, "donge"], [39.202418, 45.425686, "dayanacaq"],
+[39.202441, 45.425670, "donge"], [39.202460, 45.425639, "donge"], [39.202489, 45.425607, "donge"], [39.202788, 45.425494, "donge"],
+[39.203134, 45.425375, "donge"], [39.203446, 45.425254, "donge"], [39.203773, 45.425136, "donge"], [39.204028, 45.425045, "donge"],
+[39.204269, 45.424953, "donge"], [39.204505, 45.424860, "donge"], [39.204808, 45.424735, "donge"], [39.205090, 45.424619, "donge"],
+[39.205236, 45.424548, "donge"], [39.205365, 45.424487, "donge"], [39.205507, 45.424428, "dayanacaq"], [39.205726, 45.424338, "donge"],
+[39.205956, 45.424243, "donge"], [39.206287, 45.424117, "donge"], [39.206578, 45.424004, "donge"], [39.206976, 45.423851, "donge"],
+[39.207386, 45.423673, "donge"], [39.207706, 45.423569, "donge"], [39.207964, 45.423471, "donge"], [39.208427, 45.423302, "donge"],
+[39.208797, 45.423157, "donge"], [39.209100, 45.423032, "donge"], [39.209391, 45.422903, "donge"], [39.209656, 45.422810, "donge"],
+[39.209905, 45.422726, "donge"], [39.210184, 45.422655, "dayanacaq"], [39.210504, 45.422496, "donge"], [39.210752, 45.422390, "donge"],
+[39.211037, 45.422290, "donge"], [39.211398, 45.422148, "donge"], [39.211766, 45.422006, "donge"], [39.212325, 45.421783, "donge"],
+[39.212671, 45.421665, "donge"], [39.212914, 45.421602, "donge"], [39.213152, 45.421509, "dayanacaq"], [39.213549, 45.421355, "donge"],
+[39.213903, 45.421201, "donge"], [39.214433, 45.420977, "donge"], [39.215001, 45.420752, "donge"], [39.215540, 45.420573, "donge"],
+[39.215792, 45.420485, "dayanacaq"], [39.215992, 45.420399, "donge"], [39.216368, 45.420251, "donge"], [39.216813, 45.420041, "donge"],
+[39.217159, 45.419895, "donge"], [39.217495, 45.419763, "donge"], [39.217593, 45.419711, "donge"], [39.217715, 45.419633, "donge"],
+[39.217836, 45.419534, "donge"], [39.217961, 45.419424, "donge"], [39.218076, 45.419303, "donge"], [39.218203, 45.419154, "donge"],
+[39.218359, 45.419011, "donge"], [39.218513, 45.418833, "donge"], [39.218634, 45.418698, "donge"], [39.218789, 45.418507, "donge"],
+[39.218902, 45.418372, "donge"], [39.219039, 45.418205, "donge"], [39.219186, 45.418048, "donge"], [39.219348, 45.417856, "donge"],
+[39.219563, 45.417595, "donge"], [39.219796, 45.417318, "donge"], [39.220054, 45.416997, "donge"], [39.220272, 45.416761, "donge"],
+[39.220491, 45.416475, "donge"], [39.220598, 45.416329, "dayanacaq"], [39.220717, 45.416125, "donge"], [39.220849, 45.415893, "donge"],
+[39.220970, 45.415629, "donge"], [39.221065, 45.415331, "donge"], [39.221138, 45.415053, "donge"], [39.221159, 45.414890, "donge"],
+[39.221168, 45.414634, "donge"], [39.221153, 45.414231, "donge"], [39.221135, 45.413676, "donge"], [39.221110, 45.413007, "donge"],
+[39.221046, 45.411376, "donge"], [39.221014, 45.410566, "dayanacaq"], [39.220978, 45.409464, "donge"], [39.220939, 45.408293, "donge"],
+[39.220923, 45.407780, "donge"], [39.220842, 45.407332, "dayanacaq"], [39.220588, 45.406473, "donge"], [39.220350, 45.405660, "donge"],
+[39.220330, 45.405601, "donge"], [39.220322, 45.405541, "donge"], [39.220337, 45.405499, "donge"], [39.220367, 45.405472, "donge"],
+[39.220507, 45.405450, "donge"], [39.220877, 45.405400, "donge"], [39.221750, 45.405330, "donge"], [39.222550, 45.405239, "donge"],
+[39.223539, 45.405137, "donge"], [39.223635, 45.405124, "donge"], [39.223789, 45.405049, "donge"], [39.224011, 45.404882, "donge"],
+[39.224156, 45.404774, "donge"], [39.224312, 45.404645, "donge"], [39.224334, 45.404591, "donge"], [39.224324, 45.404511, "donge"],
+[39.224277, 45.404463, "donge"], [39.224229, 45.404461, "donge"], [39.224179, 45.404472, "donge"], [39.224138, 45.404542, "dayanacaq"],
+[39.224106, 45.404673, "donge"], [39.224071, 45.404762, "donge"], [39.223832, 45.404964, "donge"], [39.223738, 45.405018, "donge"],
+[39.223602, 45.405078, "donge"], [39.223467, 45.405100, "donge"], [39.223169, 45.405126, "donge"], [39.222848, 45.405163, "donge"],
+[39.222588, 45.405191, "donge"], [39.221870, 45.405259, "donge"], [39.221451, 45.405294, "donge"], [39.221070, 45.405321, "donge"],
+[39.220916, 45.405328, "donge"], [39.220842, 45.405320, "donge"], [39.220781, 45.405262, "dayanacaq"], [39.220743, 45.405297, "donge"], [39.220593, 45.405290, "donge"],
+[39.220422, 45.405313, "donge"], [39.220302, 45.405325, "donge"], [39.220272, 45.405321, "donge"], [39.220241, 45.405293, "donge"],
+[39.220213, 45.405257, "donge"], [39.220183, 45.405183, "donge"], [39.220118, 45.404885, "donge"], [39.219905, 45.403750, "donge"],
+[39.219703, 45.402539, "donge"], [39.219577, 45.401676, "donge"], [39.219515, 45.401340, "donge"], [39.219484, 45.401302, "donge"],
+[39.219439, 45.401291, "donge"], [39.219394, 45.401323, "donge"], [39.219384, 45.401398, "donge"], [39.219421, 45.401605, "donge"],
+[39.219494, 45.401980, "donge"], [39.219549, 45.402309, "dayanacaq"], [39.219598, 45.402636, "donge"], [39.219658, 45.402971, "donge"],
+[39.219730, 45.403337, "donge"], [39.219865, 45.404102, "donge"], [39.219972, 45.404649, "donge"], [39.220051, 45.405047, "donge"],
+[39.220148, 45.405366, "donge"], [39.220221, 45.405628, "donge"], [39.220256, 45.405780, "donge"], [39.220257, 45.405837, "donge"],
+[39.220247, 45.405886, "donge"], [39.220205, 45.405933, "donge"], [39.220133, 45.405933, "donge"], [39.219803, 45.405940, "donge"],
+[39.219342, 45.405946, "donge"], [39.218892, 45.405943, "donge"], [39.218350, 45.405958, "dayanacaq"], [39.217659, 45.405988, "donge"],
+[39.217319, 45.405998, "donge"], [39.216842, 45.405993, "donge"], [39.216449, 45.405988, "donge"], [39.216090, 45.406005, "donge"],
+[39.215833, 45.406022, "donge"], [39.215647, 45.406016, "donge"], [39.215538, 45.406006, "donge"], [39.215421, 45.406008, "dayanacaq"],
+[39.215126, 45.406038, "donge"], [39.214974, 45.406048, "donge"], [39.214742, 45.406045, "donge"], [39.214471, 45.406005, "donge"],
+[39.214233, 45.405962, "donge"], [39.213996, 45.405943, "donge"], [39.213771, 45.405941, "donge"], [39.213520, 45.405915, "donge"],
+[39.213219, 45.405872, "donge"], [39.212863, 45.405821, "dayanacaq"], [39.212432, 45.405786, "donge"], [39.212241, 45.405759, "donge"],
+[39.211937, 45.405719, "donge"], [39.211627, 45.405678, "donge"], [39.211260, 45.405632, "donge"], [39.210908, 45.405583, "donge"],
+[39.210763, 45.405577, "donge"], [39.210665, 45.405593, "donge"], [39.210597, 45.405636, "donge"], [39.210507, 45.405721, "donge"],
+[39.210374, 45.405841, "donge"], [39.210288, 45.405943, "donge"], [39.210203, 45.406010, "dayanacaq"], [39.210065, 45.406138, "donge"],
+[39.209934, 45.406218, "donge"], [39.209716, 45.406348, "donge"], [39.209497, 45.406465, "donge"], [39.209309, 45.406553, "donge"],
+[39.209108, 45.406659, "donge"], [39.208918, 45.406781, "donge"], [39.208729, 45.406909, "donge"], [39.208617, 45.406973, "donge"],
+[39.208443, 45.407038, "donge"], [39.208299, 45.407070, "donge"], [39.208154, 45.407102, "dayanacaq"], [39.207951, 45.407158, "donge"],
+[39.207738, 45.407215, "donge"], [39.207547, 45.407279, "donge"], [39.207253, 45.407392, "donge"], [39.207118, 45.407436, "donge"],
+[39.206876, 45.407503, "donge"], [39.206525, 45.407589, "donge"], [39.206305, 45.407644, "donge"], [39.206005, 45.407730, "donge"],
+[39.205514, 45.407874, "donge"], [39.205168, 45.407963, "donge"], [39.204989, 45.408007, "donge"], [39.204842, 45.408027, "donge"],
+[39.204707, 45.408039, "donge"], [39.204537, 45.408045, "dayanacaq"], [39.204451, 45.408081, "donge"], [39.204368, 45.408140, "donge"],
+[39.204235, 45.408247, "donge"], [39.204111, 45.408318, "donge"], [39.203965, 45.408348, "donge"], [39.203798, 45.408385, "donge"],
+[39.203550, 45.408463, "donge"], [39.203196, 45.408549, "donge"], [39.202833, 45.408629, "donge"], [39.202412, 45.408713, "donge"],
+[39.202225, 45.408745, "donge"], [39.201963, 45.408738, "donge"], [39.201613, 45.408766, "donge"], [39.201275, 45.408827, "donge"],
+[39.201059, 45.408863, "donge"], [39.200796, 45.408884, "donge"], [39.200434, 45.408895, "donge"], [39.200105, 45.408915, "donge"],
+[39.199909, 45.408947, "donge"], [39.199553, 45.409002, "donge"], [39.199388, 45.409025, "donge"], [39.199143, 45.409028, "donge"],
+[39.198887, 45.409020, "donge"], [39.198720, 45.409049, "donge"], [39.198526, 45.409103, "donge"], [39.198358, 45.409161, "dayanacaq"],
+[39.198080, 45.409232, "donge"], [39.197853, 45.409271, "donge"], [39.197540, 45.409332, "donge"], [39.197238, 45.409405, "donge"],
+[39.196988, 45.409477, "donge"], [39.196755, 45.409558, "donge"], [39.196516, 45.409618, "donge"], [39.196286, 45.409661, "donge"],
+[39.196049, 45.409717, "donge"], [39.195828, 45.409759, "donge"], [39.195636, 45.409761, "donge"], [39.195461, 45.409741, "donge"],
+[39.195309, 45.409709, "donge"], [39.195129, 45.409630, "donge"], [39.194929, 45.409486, "dayanacaq"], [39.194734, 45.409295, "donge"],
+[39.194413, 45.408985, "donge"], [39.193864, 45.408392, "donge"], [39.193549, 45.408090, "donge"], [39.193323, 45.407844, "dayanacaq"],
+[39.192774, 45.407290, "donge"], [39.192383, 45.406920, "donge"], [39.192016, 45.406536, "donge"], [39.191746, 45.406250, "donge"],
+[39.191204, 45.405698, "dayanacaq"], [39.190751, 45.405244, "donge"], [39.190399, 45.404925, "donge"], [39.190203, 45.404773, "donge"],
+[39.190115, 45.404706, "donge"], [39.190010, 45.404653, "donge"], [39.189881, 45.404664, "donge"], [39.189754, 45.404725, "donge"],
+[39.189599, 45.404843, "donge"], [39.189470, 45.404976, "dayanacaq"], [39.189246, 45.405184, "donge"], [39.188918, 45.405487, "donge"],
+[39.188574, 45.405770, "donge"], [39.188334, 45.405939, "donge"], [39.188009, 45.406123, "donge"], [39.187694, 45.406283, "donge"],
+[39.187452, 45.406390, "donge"], [39.187266, 45.406469, "donge"], [39.186935, 45.406643, "donge"], [39.186780, 45.406755, "donge"],
+[39.186589, 45.406891, "dayanacaq"], [39.186419, 45.407020, "donge"], [39.186235, 45.407166, "donge"], [39.185985, 45.407392, "donge"],
+[39.185621, 45.407715, "donge"], [39.185319, 45.407979, "donge"], [39.185080, 45.408163, "donge"], [39.184869, 45.408352, "donge"],
+[39.184604, 45.408627, "donge"], [39.184016, 45.409246, "donge"], [39.183653, 45.409674, "donge"], [39.183455, 45.409843, "dayanacaq"],
+[39.183217, 45.410059, "donge"], [39.182954, 45.410303, "donge"], [39.182684, 45.410554, "donge"], [39.182273, 45.410962, "donge"],
+[39.181859, 45.411377, "donge"], [39.181561, 45.411680, "donge"], [39.181498, 45.411778, "donge"], [39.181428, 45.411888, "donge"],
+[39.181289, 45.412079, "donge"], [39.181049, 45.412415, "donge"], [39.180847, 45.412745, "donge"], [39.180716, 45.413003, "donge"],
+[39.180541, 45.413397, "donge"], [39.180374, 45.413873, "donge"], [39.180143, 45.414538, "donge"], [39.179920, 45.415181, "donge"],
+[39.179732, 45.415771, "donge"], [39.179642, 45.416222, "donge"], [39.179567, 45.416720, "donge"], [39.179401, 45.417747, "donge"],
+[39.179268, 45.418385, "donge"], [39.179156, 45.419035, "donge"], [39.179080, 45.419432, "donge"], [39.178956, 45.419825, "donge"],
+[39.178743, 45.420340, "donge"], [39.178498, 45.420809, "donge"], [39.178149, 45.421367, "donge"], [39.177882, 45.421815, "donge"],
+[39.177789, 45.421952, "donge"], [39.177731, 45.421971, "donge"], [39.177675, 45.421957, "donge"], [39.177586, 45.421894, "donge"],
+[39.177281, 45.421590, "donge"], [39.177079, 45.421400, "donge"], [39.176858, 45.421225, "donge"], [39.176627, 45.421082, "donge"],
+[39.176294, 45.421012, "donge"], [39.175994, 45.420962, "donge"], [39.175562, 45.420901, "donge"], [39.175139, 45.420855, "donge"],
+[39.174469, 45.420770, "donge"], [39.173725, 45.420662, "donge"], [39.172949, 45.420563, "donge"], [39.172211, 45.420448, "donge"],
+[39.171725, 45.420389, "dayanacaq"], [39.170965, 45.420249, "donge"], [39.170217, 45.420099, "donge"], [39.169822, 45.420056, "donge"],
+[39.169742, 45.420131, "donge"], [39.169568, 45.420592, "donge"], [39.169551, 45.420952, "donge"], [39.169672, 45.421150, "donge"],
+[39.169784, 45.421274, "donge"], [39.169788, 45.421478, "donge"], [39.169684, 45.422138, "donge"], [39.169514, 45.422760, "donge"],
+[39.169377, 45.423238, "donge"], [39.169397, 45.423576, "donge"], [39.169401, 45.423850, "donge"], [39.169433, 45.423913, "donge"],
+[39.169466, 45.423919, "donge"], [39.169522, 45.423892, "donge"], [39.169614, 45.423811, "donge"], [39.169814, 45.423674, "donge"],
+[39.169957, 45.423615, "donge"], [39.170099, 45.423575, "donge"], [39.170140, 45.423540, "donge"], [39.170146, 45.423446, "donge"],
+[39.170161, 45.423326, "donge"], [39.170184, 45.423210, "donge"], [39.170221, 45.423167, "donge"], [39.170227, 45.423095, "donge"],
+[39.170167, 45.423071, "donge"], [39.170130, 45.423140, "dayanacaq"], [39.170121, 45.423280, "donge"], [39.170122, 45.423407, "donge"],
+[39.170097, 45.423514, "donge"], [39.169993, 45.423568, "donge"], [39.169826, 45.423634, "donge"], [39.169704, 45.423699, "donge"],
+[39.169584, 45.423785, "donge"], [39.169502, 45.423850, "donge"], [39.169454, 45.423818, "donge"], [39.169437, 45.423779, "donge"],
+[39.169431, 45.423473, "donge"], [39.169425, 45.423254, "donge"], [39.169522, 45.422825, "donge"], [39.169682, 45.422314, "donge"],
+[39.169732, 45.422057, "donge"], [39.169782, 45.421709, "donge"], [39.169834, 45.421481, "donge"], [39.169847, 45.421360, "donge"],
+[39.169842, 45.421287, "donge"], [39.169806, 45.421210, "donge"], [39.169705, 45.421100, "donge"], [39.169632, 45.420998, "donge"],
+[39.169589, 45.420843, "donge"], [39.169621, 45.420570, "donge"], [39.169746, 45.420290, "donge"], [39.169831, 45.420103, "donge"],
+[39.169904, 45.420005, "donge"], [39.169992, 45.419993, "donge"], [39.170226, 45.420017, "donge"], [39.170573, 45.420074, "donge"],
+[39.170969, 45.420147, "donge"], [39.171379, 45.420254, "donge"], [39.171768, 45.420306, "donge"], [39.172149, 45.420360, "donge"],
+[39.172381, 45.420394, "donge"], [39.172830, 45.420459, "donge"], [39.173214, 45.420522, "donge"], [39.173642, 45.420579, "donge"],
+[39.174148, 45.420652, "donge"], [39.174657, 45.420732, "donge"], [39.175409, 45.420826, "donge"], [39.175862, 45.420891, "donge"],
+[39.176331, 45.420960, "donge"], [39.176732, 45.421048, "donge"], [39.176885, 45.421129, "dayanacaq"], [39.177042, 45.421269, "donge"],
+[39.177267, 45.421483, "donge"], [39.177549, 45.421754, "donge"], [39.177676, 45.421878, "donge"], [39.177742, 45.421933, "donge"],
+[39.177806, 45.421969, "donge"], [39.177832, 45.421963, "donge"], [39.177879, 45.421905, "donge"], [39.178025, 45.421657, "donge"],
+[39.178269, 45.421284, "donge"], [39.178541, 45.420847, "donge"], [39.178716, 45.420529, "donge"], [39.178854, 45.420242, "donge"],
+[39.179077, 45.419629, "donge"], [39.179200, 45.419133, "donge"], [39.179301, 45.418508, "donge"], [39.179459, 45.417723, "donge"],
+[39.179614, 45.416740, "donge"], [39.179726, 45.416063, "donge"], [39.179814, 45.415700, "donge"], [39.179976, 45.415193, "donge"],
+[39.180139, 45.414717, "donge"], [39.180331, 45.414145, "donge"], [39.180560, 45.413506, "donge"], [39.180821, 45.412926, "donge"],
+[39.181064, 45.412489, "donge"], [39.181260, 45.412187, "donge"], [39.181534, 45.411872, "donge"], [39.181806, 45.411591, "donge"],
+[39.182106, 45.411272, "donge"], [39.182519, 45.410861, "donge"], [39.182897, 45.410498, "donge"], [39.183143, 45.410290, "donge"],
+[39.183358, 45.410121, "donge"], [39.183529, 45.409958, "donge"], [39.183660, 45.409827, "donge"], [39.183770, 45.409709, "dayanacaq"],
+[39.184218, 45.409200, "donge"], [39.184819, 45.408608, "donge"], [39.185165, 45.408271, "donge"], [39.185515, 45.407982, "donge"],
+[39.185805, 45.407736, "donge"], [39.186046, 45.407523, "donge"], [39.186337, 45.407254, "donge"], [39.186624, 45.407024, "donge"],
+[39.186900, 45.406830, "dayanacaq"], [39.187151, 45.406674, "donge"], [39.187399, 45.406548, "donge"], [39.187634, 45.406453, "donge"],
+[39.187904, 45.406313, "donge"], [39.188175, 45.406171, "donge"], [39.188405, 45.406043, "donge"], [39.188616, 45.405894, "donge"],
+[39.188864, 45.405684, "donge"], [39.189218, 45.405361, "donge"], [39.189493, 45.405141, "donge"], [39.189822, 45.404807, "donge"],
+[39.189887, 45.404774, "donge"], [39.189932, 45.404780, "donge"], [39.190011, 45.404830, "donge"], [39.190183, 45.404956, "donge"],
+[39.190368, 45.405129, "donge"], [39.190504, 45.405273, "donge"], [39.190649, 45.405400, "donge"], [39.190757, 45.405501, "donge"],
+[39.190999, 45.405756, "donge"], [39.191203, 45.405965, "donge"], [39.191397, 45.406166, "donge"], [39.191578, 45.406355, "donge"],
+[39.191790, 45.406591, "donge"], [39.192020, 45.406823, "donge"], [39.192242, 45.407050, "donge"], [39.192557, 45.407375, "donge"],
+[39.192930, 45.407740, "donge"], [39.193179, 45.408011, "donge"], [39.193702, 45.408521, "dayanacaq"], [39.193742, 45.408571, "donge"],
+[39.193960, 45.408799, "donge"], [39.194638, 45.409478, "donge"], [39.194894, 45.409746, "donge"], [39.195135, 45.409915, "donge"],
+[39.195239, 45.409995, "donge"], [39.195321, 45.410054, "donge"], [39.195443, 45.410059, "donge"], [39.195589, 45.410051, "dayanacaq"],
+[39.195734, 45.410016, "donge"], [39.195885, 45.410006, "donge"], [39.196097, 45.409961, "donge"], [39.196400, 45.409894, "donge"],
+[39.196720, 45.409816, "donge"], [39.197018, 45.409721, "donge"], [39.197366, 45.409630, "donge"], [39.197658, 45.409574, "donge"],
+[39.197828, 45.409547, "donge"]
+];
+
+const dataYol4 = [
+[39.197950, 45.409523, "dayanacaq"], [39.198299, 45.409451, "donge"], [39.198661, 45.409324, "donge"],
+[39.198927, 45.409284, "donge"], [39.199265, 45.409293, "donge"], [39.199529, 45.409271, "donge"],
+[39.199874, 45.409209, "donge"], [39.200218, 45.409151, "donge"], [39.200541, 45.409151, "donge"],
+[39.200895, 45.409131, "donge"], [39.201190, 45.409084, "donge"], [39.201618, 45.409012, "donge"],
+[39.201919, 45.408994, "donge"], [39.202201, 45.408978, "donge"], [39.202489, 45.408950, "donge"],
+[39.202807, 45.408931, "donge"], [39.203071, 45.408886, "donge"], [39.203344, 45.408870, "donge"],
+[39.203662, 45.408860, "dayanacaq"], [39.203964, 45.408833, "donge"], [39.204341, 45.408801, "donge"],
+[39.204967, 45.408778, "donge"], [39.205356, 45.408757, "donge"], [39.205787, 45.408702, "donge"],
+[39.205988, 45.408691, "donge"], [39.206014, 45.408713, "donge"], [39.206038, 45.408738, "donge"],
+[39.206068, 45.408799, "donge"], [39.206130, 45.408887, "donge"], [39.206182, 45.408971, "dayanacaq"],
+[39.206304, 45.409132, "donge"], [39.206531, 45.409414, "donge"], [39.206807, 45.409773, "donge"],
+[39.207037, 45.410039, "donge"], [39.207054, 45.410071, "donge"], [39.207242, 45.410451, "donge"],
+[39.207477, 45.410993, "donge"], [39.207714, 45.411545, "donge"], [39.207925, 45.412048, "donge"],
+[39.207985, 45.412140, "donge"], [39.208031, 45.412190, "donge"], [39.208092, 45.412230, "donge"],
+[39.208168, 45.412267, "donge"], [39.208281, 45.412276, "donge"], [39.208394, 45.412271, "dayanacaq"],
+[39.208694, 45.412221, "donge"], [39.209132, 45.412169, "donge"], [39.209447, 45.412142, "donge"],
+[39.209692, 45.412112, "donge"], [39.210128, 45.412075, "donge"], [39.210497, 45.412043, "donge"],
+[39.210766, 45.412018, "donge"], [39.211061, 45.411984, "donge"], [39.211258, 45.411966, "dayanacaq"],
+[39.211574, 45.411946, "donge"], [39.211749, 45.411929, "donge"], [39.211916, 45.411911, "donge"],
+[39.212129, 45.411887, "donge"], [39.212336, 45.411875, "donge"], [39.212869, 45.411823, "donge"],
+[39.213485, 45.411761, "donge"], [39.213831, 45.411710, "donge"], [39.214267, 45.411664, "donge"],
+[39.214958, 45.411595, "donge"], [39.215325, 45.411538, "donge"], [39.215628, 45.411514, "dayanacaq"],
+[39.216020, 45.411497, "donge"], [39.216417, 45.411465, "donge"], [39.216417, 45.411465, "donge"],
+[39.217011, 45.411420, "donge"], [39.217667, 45.411363, "donge"], [39.218145, 45.411333, "donge"],
+[39.218733, 45.411280, "donge"], [39.219137, 45.411265, "dayanacaq"], [39.219693, 45.411226, "donge"],
+[39.220112, 45.411221, "donge"], [39.220473, 45.411191, "donge"], [39.220573, 45.411174, "donge"],
+[39.220655, 45.411140, "donge"], [39.220747, 45.411123, "donge"], [39.220867, 45.411112, "donge"],
+[39.220911, 45.411104, "donge"], [39.220947, 45.411073, "donge"], [39.220979, 45.411037, "donge"],
+[39.221010, 45.410975, "donge"], [39.221026, 45.410891, "donge"], [39.221031, 45.410798, "donge"],
+[39.221023, 45.410562, "dayanacaq"], [39.220992, 45.409573, "donge"], [39.220957, 45.408714, "donge"],
+[39.220948, 45.408121, "donge"], [39.220942, 45.407703, "donge"], [39.220932, 45.407636, "donge"],
+[39.220908, 45.407530, "donge"], [39.220881, 45.407426, "dayanacaq"], [39.220817, 45.407209, "donge"],
+[39.220744, 45.406945, "donge"], [39.220611, 45.406481, "donge"], [39.220431, 45.405892, "donge"],
+[39.220331, 45.405544, "donge"], [39.220338, 45.405495, "donge"], [39.220377, 45.405470, "donge"],
+[39.220656, 45.405434, "donge"], [39.221185, 45.405389, "donge"], [39.221791, 45.405358, "donge"],
+[39.222251, 45.405301, "donge"], [39.222838, 45.405223, "donge"], [39.223396, 45.405165, "donge"],
+[39.223638, 45.405135, "donge"], [39.223677, 45.405122, "donge"], [39.223744, 45.405084, "donge"],
+[39.224129, 45.404797, "donge"], [39.224358, 45.404587, "donge"], [39.224371, 45.404555, "donge"],
+[39.224367, 45.404508, "donge"], [39.224349, 45.404459, "donge"], [39.224324, 45.404432, "donge"],
+[39.224276, 45.404421, "donge"], [39.224224, 45.404421, "donge"], [39.224179, 45.404445, "dayanacaq"],
+[39.224158, 45.404530, "donge"], [39.224131, 45.404616, "donge"], [39.224087, 45.404732, "donge"],
+[39.224047, 45.404794, "donge"], [39.223728, 45.405037, "donge"], [39.223671, 45.405056, "donge"],
+[39.223632, 45.405068, "donge"], [39.223394, 45.405096, "donge"], [39.222835, 45.405152, "donge"],
+[39.222234, 45.405211, "donge"], [39.221774, 45.405270, "donge"], [39.221188, 45.405314, "donge"],
+[39.220857, 45.405328, "donge"], [39.220781, 45.405262, "dayanacaq"], [39.220716, 45.405318, "donge"], [39.220631, 45.405314, "donge"],
+[39.220454, 45.405316, "donge"], [39.220287, 45.405326, "donge"], [39.220253, 45.405321, "donge"],
+[39.220230, 45.405297, "donge"], [39.220206, 45.405208, "donge"], [39.220024, 45.404293, "donge"],
+[39.219851, 45.403352, "donge"], [39.219762, 45.402734, "donge"], [39.219665, 45.401916, "donge"],
+[39.219638, 45.401601, "donge"], [39.219650, 45.401489, "dayanacaq"], [39.219640, 45.401320, "donge"], [39.219703, 45.401020, "donge"],
+[39.219867, 45.400634, "donge"], [39.220170, 45.400063, "donge"], [39.220571, 45.399454, "donge"],
+[39.220902, 45.398929, "donge"], [39.221238, 45.398413, "donge"], [39.221554, 45.397938, "donge"],
+[39.221739, 45.397623, "donge"], [39.222186, 45.396935, "donge"], [39.222691, 45.396198, "donge"],
+[39.223641, 45.394754, "donge"], [39.224378, 45.393646, "donge"], [39.224410, 45.393620, "donge"],
+[39.224445, 45.393618, "donge"], [39.224491, 45.393661, "donge"], [39.224856, 45.394053, "donge"],
+[39.225210, 45.394422, "donge"], [39.226280, 45.395560, "donge"], [39.226357, 45.395625, "donge"],
+[39.226469, 45.395665, "donge"], [39.226546, 45.395618, "donge"], [39.226580, 45.395512, "donge"],
+[39.226546, 45.395429, "donge"], [39.226472, 45.395373, "donge"], [39.226403, 45.395418, "dayanacaq"],
+[39.226341, 45.395452, "donge"], [39.226258, 45.395437, "donge"], [39.225890, 45.395037, "donge"],
+[39.225316, 45.394422, "donge"], [39.224505, 45.393566, "donge"], [39.224454, 45.393538, "donge"],
+[39.224389, 45.393535, "donge"], [39.224331, 45.393550, "donge"], [39.224256, 45.393690, "donge"],
+[39.223593, 45.394721, "donge"], [39.222630, 45.396136, "donge"], [39.222386, 45.396525, "donge"],
+[39.221977, 45.397096, "donge"], [39.221662, 45.397569, "donge"], [39.221476, 45.397883, "donge"],
+[39.221174, 45.398347, "donge"], [39.220832, 45.398868, "donge"], [39.220489, 45.399396, "donge"],
+[39.220104, 45.400001, "donge"], [39.219677, 45.400824, "donge"], [39.219420, 45.401259, "donge"],
+[39.219393, 45.401339, "donge"], [39.219381, 45.401431, "donge"], [39.219455, 45.401779, "donge"],
+[39.219512, 45.402055, "donge"], [39.219546, 45.402301, "dayanacaq"], [39.219685, 45.403088, "donge"],
+[39.219851, 45.404102, "donge"], [39.219977, 45.404744, "donge"], [39.220143, 45.405408, "donge"],
+[39.220354, 45.406228, "donge"], [39.220483, 45.406706, "dayanacaq"], [39.220648, 45.407352, "donge"],
+[39.220683, 45.407555, "donge"], [39.220663, 45.407602, "donge"], [39.220605, 45.407653, "donge"],
+[39.220328, 45.407691, "dayanacaq"], [39.219445, 45.407759, "donge"], [39.218918, 45.407777, "donge"],
+[39.218360, 45.407824, "donge"], [39.217768, 45.407857, "donge"], [39.217027, 45.407879, "dayanacaq"],
+[39.216229, 45.407972, "donge"], [39.215833, 45.408003, "donge"], [39.215154, 45.408040, "donge"],
+[39.214780, 45.408048, "donge"], [39.214780, 45.408048, "donge"], [39.214526, 45.408051, "donge"],
+[39.213753, 45.408057, "dayanacaq"], [39.213053, 45.408129, "donge"], [39.212611, 45.408163, "donge"],
+[39.212507, 45.408164, "donge"], [39.212482, 45.408151, "donge"], [39.212472, 45.408105, "donge"],
+[39.212456, 45.407799, "donge"], [39.212450, 45.407438, "dayanacaq"], [39.212416, 45.407056, "donge"],
+[39.212382, 45.406710, "donge"], [39.212359, 45.406426, "donge"], [39.212336, 45.406091, "donge"],
+[39.212315, 45.405928, "donge"], [39.212288, 45.405884, "donge"], [39.212244, 45.405843, "donge"],
+[39.212056, 45.405797, "donge"], [39.211662, 45.405727, "donge"], [39.211083, 45.405648, "donge"],
+[39.210652, 45.405607, "donge"], [39.210612, 45.405613, "donge"], [39.210574, 45.405635, "donge"],
+[39.210412, 45.405801, "donge"], [39.210218, 45.405983, "dayanacaq"], [39.210012, 45.406166, "donge"],
+[39.209571, 45.406424, "donge"], [39.209084, 45.406668, "donge"], [39.208680, 45.406922, "donge"],
+[39.208362, 45.407046, "donge"], [39.208153, 45.407095, "dayanacaq"], [39.207815, 45.407196, "donge"],
+[39.207308, 45.407390, "donge"], [39.206937, 45.407500, "donge"], [39.206486, 45.407608, "donge"],
+[39.206161, 45.407696, "donge"], [39.205716, 45.407819, "donge"], [39.205224, 45.407960, "donge"],
+[39.204895, 45.408041, "donge"], [39.204773, 45.408053, "donge"], [39.204551, 45.408056, "dayanacaq"],
+[39.204436, 45.408096, "donge"], [39.204281, 45.408206, "donge"], [39.204067, 45.408326, "donge"],
+[39.203768, 45.408399, "donge"], [39.203445, 45.408495, "donge"], [39.203127, 45.408566, "donge"],
+[39.202815, 45.408647, "donge"], [39.202559, 45.408693, "donge"], [39.202255, 45.408743, "donge"],
+[39.201909, 45.408752, "donge"], [39.201375, 45.408809, "donge"], [39.200977, 45.408878, "donge"],
+[39.200527, 45.408894, "donge"], [39.200154, 45.408903, "donge"], [39.199829, 45.408957, "donge"],
+[39.199476, 45.409020, "donge"], [39.198985, 45.409020, "donge"], [39.198782, 45.409037, "donge"],
+[39.198497, 45.409118, "donge"], [39.198305, 45.409185, "dayanacaq"], [39.197832, 45.409277, "donge"],
+[39.197437, 45.409362, "donge"], [39.197016, 45.409481, "donge"], [39.196610, 45.409599, "donge"],
+[39.196197, 45.409680, "donge"], [39.195824, 45.409753, "donge"], [39.195603, 45.409760, "donge"],
+[39.195343, 45.409709, "donge"], [39.195099, 45.409609, "donge"], [39.194909, 45.409456, "dayanacaq"],
+[39.194456, 45.409018, "donge"], [39.194054, 45.408591, "donge"], [39.193331, 45.407840, "dayanacaq"],
+[39.192857, 45.407373, "donge"], [39.192370, 45.406904, "donge"], [39.192074, 45.406596, "donge"],
+[39.191790, 45.406293, "donge"], [39.191428, 45.405949, "donge"], [39.190678, 45.405218, "donge"],
+[39.190313, 45.404829, "donge"], [39.190097, 45.404652, "donge"], [39.190048, 45.404637, "donge"],
+[39.190003, 45.404650, "donge"], [39.189973, 45.404685, "donge"], [39.189981, 45.404747, "donge"],
+[39.190062, 45.404834, "donge"], [39.190326, 45.405073, "donge"], [39.190553, 45.405312, "donge"],
+[39.190802, 45.405545, "donge"], [39.191077, 45.405832, "donge"], [39.191310, 45.406069, "donge"],
+[39.191577, 45.406323, "donge"], [39.192072, 45.406853, "donge"], [39.192246, 45.407028, "donge"],
+[39.192273, 45.407098, "donge"], [39.192264, 45.407170, "donge"], [39.192198, 45.407275, "donge"],
+[39.192198, 45.407275, "donge"], [39.191842, 45.407597, "donge"], [39.191680, 45.407712, "dayanacaq"],
+[39.191541, 45.407853, "donge"], [39.191321, 45.408088, "donge"], [39.191125, 45.408341, "donge"],
+[39.190901, 45.408579, "donge"], [39.190646, 45.408786, "donge"],
+[39.190481, 45.408980, "dayanacaq"],
+[39.190404, 45.409106, "donge"],
+[39.190351, 45.409382, "donge"], [39.190327, 45.409776, "donge"], [39.190307, 45.410081, "donge"],
+[39.190231, 45.410260, "donge"], [39.190070, 45.410385, "donge"], [39.189752, 45.410409, "donge"],
+[39.189168, 45.410377, "donge"], [39.188521, 45.410389, "donge"], [39.187780, 45.410357, "donge"],
+[39.187144, 45.410346, "donge"], [39.186666, 45.410323, "dayanacaq"], [39.186250, 45.410327, "donge"],
+[39.185727, 45.410354, "donge"], [39.185096, 45.410356, "donge"], [39.184425, 45.410333, "donge"],
+[39.183703, 45.410266, "donge"], [39.183188, 45.410213, "donge"], [39.182967, 45.410326, "donge"],
+[39.182647, 45.410600, "dayanacaq"], [39.181870, 45.411369, "donge"], [39.181570, 45.411681, "donge"],
+[39.181527, 45.411697, "donge"], [39.181458, 45.411679, "donge"], [39.181221, 45.411327, "donge"],
+[39.180996, 45.410972, "donge"], [39.180710, 45.410564, "donge"], [39.180306, 45.409966, "donge"],
+[39.180084, 45.409528, "donge"], [39.180009, 45.408946, "donge"], [39.180073, 45.408339, "donge"],
+[39.180130, 45.407901, "dayanacaq"], [39.180414, 45.406906, "donge"], [39.180552, 45.406503, "donge"],
+[39.180822, 45.406036, "donge"], [39.181209, 45.405645, "donge"], [39.181429, 45.405478, "donge"],
+[39.181604, 45.405510, "donge"], [39.181703, 45.405462, "donge"], [39.181703, 45.405301, "donge"],
+[39.181616, 45.405199, "dayanacaq"], [39.181421, 45.405290, "donge"], [39.181188, 45.405521, "donge"],
+[39.180834, 45.405865, "donge"], [39.180643, 45.406079, "donge"], [39.180497, 45.406337, "donge"],
+[39.180331, 45.406884, "donge"], [39.180065, 45.407818, "donge"], [39.179992, 45.408340, "donge"],
+[39.179953, 45.408915, "donge"], [39.180017, 45.409519, "donge"], [39.180266, 45.410022, "donge"],
+[39.180686, 45.410656, "donge"], [39.181061, 45.411218, "donge"], [39.181439, 45.411741, "donge"],
+[39.181512, 45.411786, "donge"], [39.181553, 45.411776, "donge"], [39.181633, 45.411752, "donge"],
+[39.181716, 45.411663, "donge"], [39.182678, 45.410716, "donge"], [39.183011, 45.410413, "donge"],
+[39.183094, 45.410387, "donge"], [39.183362, 45.410387, "donge"], [39.183719, 45.410431, "donge"],
+[39.184182, 45.410486, "donge"], [39.184368, 45.410496, "dayanacaq"], [39.184787, 45.410507, "donge"],
+[39.185161, 45.410500, "donge"], [39.185604, 45.410500, "donge"], [39.186001, 45.410486, "donge"],
+[39.186499, 45.410476, "donge"], [39.186989, 45.410487, "donge"], [39.187610, 45.410488, "donge"],
+[39.188357, 45.410526, "donge"], [39.188937, 45.410538, "donge"], [39.189432, 45.410545, "donge"],
+[39.189949, 45.410562, "donge"], [39.190231, 45.410523, "donge"], [39.190344, 45.410457, "donge"],
+[39.190392, 45.410337, "donge"], [39.190434, 45.409991, "donge"], [39.190459, 45.409457, "donge"],
+[39.190471, 45.409258, "donge"], [39.190505, 45.409163, "donge"], [39.190613, 45.409034, "dayanacaq"],
+[39.190857, 45.408808, "donge"], [39.191167, 45.408505, "donge"], [39.191389, 45.408227, "donge"],
+[39.191694, 45.407903, "donge"], [39.191946, 45.407684, "donge"], [39.192026, 45.407605, "dayanacaq"],
+[39.192316, 45.407333, "donge"], [39.192417, 45.407290, "donge"], [39.192581, 45.407370, "donge"],
+[39.193175, 45.407978, "donge"], [39.193702, 45.408521, "dayanacaq"], [39.194041, 45.408883, "donge"],
+[39.194347, 45.409206, "donge"], [39.194750, 45.409623, "donge"], [39.195009, 45.409886, "donge"],
+[39.195184, 45.410025, "donge"], [39.195275, 45.410060, "donge"], [39.195476, 45.410060, "dayanacaq"],
+[39.195888, 45.409999, "donge"], [39.196452, 45.409891, "donge"], [39.196952, 45.409743, "donge"],
+[39.197468, 45.409608, "donge"]
+];
+
+const dataYol3 = [
+[39.220931, 45.411484, "dayanacaq"],
+[39.220979, 45.412535, "donge"],
+[39.221015, 45.413501, "donge"],
+[39.221045, 45.414583, "donge"],
+[39.221041, 45.414933, "donge"],
+[39.221023, 45.415032, "donge"],
+[39.220824, 45.415613, "donge"],
+[39.220584, 45.416119, "donge"],
+[39.220463, 45.416315, "donge"],
+[39.220237, 45.416609, "donge"],
+[39.219799, 45.417064, "dayanacaq"],
+[39.219469, 45.417470, "donge"],
+[39.219305, 45.417670, "donge"],
+[39.219108, 45.417934, "donge"],
+[39.218891, 45.418197, "donge"],
+[39.218547, 45.418605, "donge"],
+[39.218119, 45.419085, "donge"],
+[39.217687, 45.419490, "donge"],
+[39.217435, 45.419633, "donge"],
+[39.217243, 45.419696, "donge"],
+[39.216933, 45.419810, "donge"],
+[39.216166, 45.420108, "donge"],
+[39.215920, 45.420187, "dayanacaq"],
+[39.215546, 45.420344, "donge"],
+[39.215146, 45.420497, "donge"],
+[39.214755, 45.420647, "donge"],
+[39.214346, 45.420817, "donge"],
+[39.214055, 45.420928, "donge"],
+[39.213585, 45.421124, "donge"],
+[39.212914, 45.421378, "donge"],
+[39.212717, 45.421451, "dayanacaq"],
+[39.211956, 45.421735, "donge"],
+[39.211614, 45.421877, "donge"],
+[39.211111, 45.422074, "donge"],
+[39.210735, 45.422223, "donge"],
+[39.210275, 45.422412, "donge"],
+[39.209958, 45.422543, "donge"],
+[39.209555, 45.422668, "donge"],
+[39.209154, 45.422825, "donge"],
+[39.208710, 45.422985, "donge"],
+[39.208310, 45.423131, "donge"],
+[39.207688, 45.423384, "donge"],
+[39.207337, 45.423513, "donge"],
+[39.206654, 45.423748, "dayanacaq"],
+[39.205980, 45.424013, "donge"],
+[39.204446, 45.424597, "dayanacaq"],
+[39.204169, 45.424724, "donge"],
+[39.203851, 45.424848, "donge"],
+[39.203410, 45.424987, "donge"],
+[39.203019, 45.425139, "donge"],
+[39.202309, 45.425430, "donge"],
+[39.201572, 45.425692, "dayanacaq"],
+[39.201007, 45.425911, "donge"],
+[39.200448, 45.426150, "donge"],
+[39.199628, 45.426485, "donge"],
+[39.199166, 45.426676, "dayanacaq"],
+[39.198376, 45.426990, "donge"],
+[39.197693, 45.427268, "donge"],
+[39.197340, 45.427390, "donge"],
+[39.196883, 45.427440, "donge"],
+[39.196398, 45.427475, "donge"],
+[39.196056, 45.427414, "donge"],
+[39.195976, 45.427378, "donge"],
+[39.195944, 45.427315, "donge"],
+[39.195441, 45.425485, "dayanacaq"],
+[39.194670, 45.423027, "donge"],
+[39.194343, 45.421974, "donge"],
+[39.194327, 45.421909, "donge"],
+[39.194329, 45.421865, "donge"],
+[39.194349, 45.421833, "donge"],
+[39.194540, 45.421701, "dayanacaq"],
+[39.195299, 45.421129, "donge"],
+[39.195827, 45.420770, "donge"],
+[39.196663, 45.420201, "dayanacaq"],
+[39.197415, 45.419638, "donge"],
+[39.197965, 45.419213, "donge"],
+[39.198673, 45.418667, "donge"],
+[39.199504, 45.418033, "donge"],
+[39.199822, 45.417782, "donge"],
+[39.200033, 45.417605, "donge"],
+[39.200161, 45.417477, "donge"],
+[39.200206, 45.417396, "donge"],
+[39.200239, 45.417284, "donge"],
+[39.200257, 45.417042, "donge"],
+[39.200225, 45.416589, "dayanacaq"],
+[39.200144, 45.415586, "donge"],
+[39.200098, 45.414892, "donge"],
+[39.200098, 45.414892, "donge"],
+[39.200082, 45.414585, "donge"],
+[39.200073, 45.414343, "donge"],
+[39.200083, 45.414128, "donge"],
+[39.200145, 45.413732, "donge"],
+[39.200415, 45.412816, "donge"],
+[39.200617, 45.412454, "dayanacaq"],
+[39.200935, 45.411966, "donge"],
+[39.201234, 45.411591, "donge"],
+[39.201466, 45.411341, "donge"],
+[39.201805, 45.411046, "donge"],
+[39.202087, 45.410794, "donge"],
+[39.202316, 45.410561, "donge"],
+[39.202441, 45.410392, "donge"],
+[39.202592, 45.410091, "donge"],
+[39.202674, 45.409895, "dayanacaq"],
+[39.202803, 45.409254, "donge"],
+[39.202860, 45.409083, "donge"],
+[39.202921, 45.408998, "donge"],
+[39.203007, 45.408931, "donge"],
+[39.203128, 45.408888, "dayanacaq"],
+[39.203480, 45.408859, "donge"],
+[39.203968, 45.408801, "donge"],
+[39.204480, 45.408780, "donge"],
+[39.204964, 45.408762, "donge"],
+[39.205875, 45.408702, "donge"],
+[39.205983, 45.408705, "donge"],
+[39.206021, 45.408734, "donge"],
+[39.206193, 45.408977, "dayanacaq"],
+[39.206611, 45.409542, "donge"],
+[39.206836, 45.409834, "donge"],
+[39.207008, 45.410023, "donge"],
+[39.207094, 45.410142, "donge"],
+[39.207258, 45.410506, "donge"],
+[39.207583, 45.411258, "donge"],
+[39.207806, 45.411785, "donge"],
+[39.207964, 45.412130, "donge"],
+[39.208006, 45.412187, "donge"],
+[39.208069, 45.412240, "donge"],
+[39.208173, 45.412282, "donge"],
+[39.208523, 45.412261, "dayanacaq"],
+[39.208809, 45.412215, "donge"],
+[39.209303, 45.412154, "donge"],
+[39.209638, 45.412112, "donge"],
+[39.210341, 45.412065, "donge"],
+[39.211220, 45.411964, "dayanacaq"],
+[39.212332, 45.411862, "donge"],
+[39.213249, 45.411749, "donge"],
+[39.214201, 45.411666, "donge"],
+[39.215335, 45.411532, "donge"],
+[39.215643, 45.411513, "dayanacaq"],
+[39.216651, 45.411435, "donge"],
+[39.217889, 45.411355, "donge"],
+[39.219211, 45.411263, "dayanacaq"],
+[39.219909, 45.411218, "donge"],
+[39.220327, 45.411210, "donge"],
+[39.220865, 45.411145, "donge"],
+[39.220904, 45.411175, "donge"],
+[39.220921, 45.411254, "donge"],
+[39.220931, 45.411484, "dayanacaq"]
+];
+
+const dataYol5 = [
+[39.197930, 45.409540, "dayanacaq"],
+[39.198391, 45.409437, "donge"],
+[39.198757, 45.409320, "donge"],
+[39.199209, 45.409283, "donge"],
+[39.199588, 45.409257, "donge"],
+[39.200075, 45.409169, "donge"],
+[39.200422, 45.409139, "donge"],
+[39.200853, 45.409124, "donge"],
+[39.201245, 45.409065, "donge"],
+[39.201633, 45.409005, "donge"],
+[39.201920, 45.408994, "donge"],
+[39.202186, 45.408978, "donge"],
+[39.202425, 45.408946, "donge"],
+[39.202817, 45.408910, "donge"],
+[39.203662, 45.408863, "dayanacaq"],
+[39.203962, 45.408835, "donge"],
+[39.204475, 45.408801, "donge"],
+[39.205015, 45.408781, "donge"],
+[39.205396, 45.408737, "donge"],
+[39.205747, 45.408689, "donge"],
+[39.206212, 45.408650, "donge"],
+[39.206777, 45.408638, "donge"],
+[39.207238, 45.408630, "donge"],
+[39.207578, 45.408607, "donge"],
+[39.208019, 45.408571, "donge"],
+[39.208306, 45.408529, "donge"],
+[39.208374, 45.408538, "donge"],
+[39.208429, 45.408559, "donge"],
+[39.208530, 45.408602, "dayanacaq"],
+[39.208653, 45.408597, "donge"],
+[39.208787, 45.408579, "donge"],
+[39.209023, 45.408544, "donge"],
+[39.209433, 45.408494, "donge"],
+[39.209948, 45.408439, "donge"],
+[39.210616, 45.408367, "donge"],
+[39.211047, 45.408359, "donge"],
+[39.211341, 45.408327, "dayanacaq"],
+[39.211810, 45.408270, "donge"],
+[39.212249, 45.408242, "donge"],
+[39.212754, 45.408254, "donge"],
+[39.213203, 45.408237, "donge"],
+[39.213585, 45.408219, "dayanacaq"],
+[39.214083, 45.408190, "donge"],
+[39.214734, 45.408175, "donge"],
+[39.215304, 45.408187, "donge"],
+[39.215766, 45.408160, "donge"],
+[39.216803, 45.408077, "dayanacaq"],
+[39.217585, 45.408005, "donge"],
+[39.218680, 45.407943, "donge"],
+[39.219629, 45.407911, "dayanacaq"],
+[39.220072, 45.407864, "donge"],
+[39.220525, 45.407829, "donge"],
+[39.220808, 45.407841, "donge"],
+[39.220851, 45.407833, "donge"],
+[39.220879, 45.407809, "donge"],
+[39.220897, 45.407752, "donge"],
+[39.220892, 45.407598, "donge"],
+[39.220847, 45.407334, "dayanacaq"],
+[39.220590, 45.406422, "donge"],
+[39.220341, 45.405601, "donge"],
+[39.220334, 45.405534, "donge"],
+[39.220366, 45.405476, "donge"],
+[39.220934, 45.405389, "donge"],
+[39.221725, 45.405357, "donge"],
+[39.222257, 45.405301, "donge"],
+[39.223048, 45.405214, "donge"],
+[39.223619, 45.405155, "donge"],
+[39.223686, 45.405139, "donge"],
+[39.223770, 45.405081, "donge"],
+[39.224330, 45.404632, "donge"],
+[39.224347, 45.404570, "donge"],
+[39.224340, 45.404500, "donge"],
+[39.224326, 45.404450, "donge"],
+[39.224277, 45.404422, "donge"],
+[39.224223, 45.404432, "donge"],
+[39.224166, 45.404485, "dayanacaq"],
+[39.224119, 45.404668, "donge"],
+[39.224064, 45.404779, "donge"],
+[39.223732, 45.405010, "donge"],
+[39.223667, 45.405050, "donge"],
+[39.223577, 45.405073, "donge"],
+[39.222947, 45.405144, "donge"],
+[39.222102, 45.405224, "donge"],
+[39.221541, 45.405285, "donge"],
+[39.220957, 45.405321, "donge"],
+[39.220874, 45.405308, "donge"],
+[39.220781, 45.405262, "dayanacaq"],
+[39.220384, 45.405316, "donge"],
+[39.220278, 45.405331, "donge"],
+[39.220245, 45.405295, "donge"],
+[39.220123, 45.404693, "donge"],
+[39.219968, 45.403872, "donge"],
+[39.219832, 45.403137, "donge"],
+[39.219593, 45.401726, "donge"],
+[39.219519, 45.401344, "donge"],
+[39.219473, 45.401301, "donge"],
+[39.219401, 45.401289, "donge"],
+[39.219240, 45.401296, "donge"],
+[39.218918, 45.401406, "donge"],
+[39.218693, 45.401473, "dayanacaq"],
+[39.217994, 45.401749, "donge"],
+[39.217756, 45.401809, "donge"],
+[39.217723, 45.401776, "donge"],
+[39.217689, 45.401659, "donge"],
+[39.217703, 45.401123, "donge"],
+[39.217621, 45.400655, "donge"],
+[39.217379, 45.399874, "donge"],
+[39.217221, 45.399310, "donge"],
+[39.216826, 45.398461, "donge"],
+[39.216645, 45.398073, "donge"],
+[39.216450, 45.397455, "donge"],
+[39.216321, 45.397153, "donge"],
+[39.216093, 45.396849, "donge"],
+[39.215890, 45.396614, "donge"],
+[39.215680, 45.396304, "donge"],
+[39.215389, 45.395857, "donge"],
+[39.214791, 45.395030, "dayanacaq"],
+[39.214388, 45.394458, "donge"],
+[39.213685, 45.393391, "donge"],
+[39.213047, 45.392416, "donge"],
+[39.212887, 45.392211, "donge"],
+[39.212681, 45.392050, "donge"],
+[39.212495, 45.391884, "donge"],
+[39.212197, 45.391762, "donge"],
+[39.211815, 45.391505, "donge"],
+[39.211591, 45.391353, "donge"],
+[39.211379, 45.391258, "donge"],
+[39.211114, 45.391144, "donge"],
+[39.210841, 45.391039, "donge"],
+[39.210698, 45.390957, "donge"],
+[39.210667, 45.390898, "donge"],
+[39.210618, 45.390862, "donge"],
+[39.210565, 45.390886, "donge"],
+[39.210551, 45.390967, "donge"],
+[39.210595, 45.391010, "donge"],
+[39.210687, 45.391061, "dayanacaq"],
+[39.210947, 45.391153, "donge"],
+[39.211385, 45.391310, "donge"],
+[39.211580, 45.391393, "donge"],
+[39.211797, 45.391580, "donge"],
+[39.212029, 45.391728, "donge"],
+[39.212467, 45.391962, "donge"],
+[39.212688, 45.392108, "donge"],
+[39.212922, 45.392406, "donge"],
+[39.213359, 45.393028, "donge"],
+[39.213711, 45.393542, "donge"],
+[39.214294, 45.394435, "donge"],
+[39.214621, 45.394891, "donge"],
+[39.214956, 45.395351, "donge"],
+[39.215375, 45.395953, "donge"],
+[39.215717, 45.396476, "donge"],
+[39.215887, 45.396678, "donge"],
+[39.216115, 45.396981, "donge"],
+[39.216310, 45.397230, "donge"],
+[39.216402, 45.397440, "donge"],
+[39.216554, 45.397920, "donge"],
+[39.216714, 45.398335, "donge"],
+[39.216912, 45.398732, "donge"],
+[39.217165, 45.399271, "donge"],
+[39.217350, 45.399918, "donge"],
+[39.217532, 45.400491, "donge"],
+[39.217628, 45.400908, "donge"],
+[39.217634, 45.401417, "donge"],
+[39.217637, 45.401763, "donge"],
+[39.217672, 45.401883, "donge"],
+[39.217806, 45.401949, "donge"],
+[39.218014, 45.401919, "dayanacaq"],
+[39.218452, 45.401824, "donge"],
+[39.218917, 45.401678, "donge"],
+[39.219215, 45.401614, "donge"],
+[39.219294, 45.401638, "donge"],
+[39.219378, 45.401713, "donge"],
+[39.219469, 45.401856, "donge"],
+[39.219551, 45.402310, "dayanacaq"],
+[39.219652, 45.402936, "donge"],
+[39.219774, 45.403615, "donge"],
+[39.219892, 45.404266, "donge"],
+[39.220022, 45.404926, "donge"],
+[39.220227, 45.405724, "donge"],
+[39.220481, 45.406698, "dayanacaq"],
+[39.220618, 45.407226, "donge"],
+[39.220707, 45.407698, "donge"],
+[39.220786, 45.408109, "donge"],
+[39.220816, 45.408769, "donge"],
+[39.220851, 45.409351, "donge"],
+[39.220887, 45.410209, "donge"],
+[39.220908, 45.410925, "donge"],
+[39.220883, 45.411005, "donge"],
+[39.220830, 45.411038, "donge"],
+[39.220563, 45.411046, "dayanacaq"],
+[39.220073, 45.411087, "donge"],
+[39.219547, 45.411097, "donge"],
+[39.218968, 45.411121, "donge"],
+[39.218430, 45.411165, "donge"],
+[39.217969, 45.411208, "donge"],
+[39.217481, 45.411231, "donge"],
+[39.217021, 45.411274, "donge"],
+[39.216034, 45.411343, "donge"],
+[39.215750, 45.411343, "donge"],
+[39.215528, 45.411331, "dayanacaq"],
+[39.215026, 45.411413, "donge"],
+[39.214634, 45.411448, "donge"],
+[39.214365, 45.411448, "donge"],
+[39.214025, 45.411323, "donge"],
+[39.213728, 45.411205, "donge"],
+[39.213511, 45.411118, "dayanacaq"],
+[39.213073, 45.410958, "donge"],
+[39.213073, 45.410958, "donge"],
+[39.212655, 45.410799, "donge"],
+[39.212602, 45.410764, "donge"],
+[39.212583, 45.410654, "donge"],
+[39.212530, 45.409487, "donge"],
+[39.212453, 45.407816, "donge"],
+[39.212448, 45.407403, "dayanacaq"],
+[39.212384, 45.406577, "donge"],
+[39.212346, 45.406003, "donge"],
+[39.212333, 45.405897, "donge"],
+[39.212297, 45.405843, "donge"],
+[39.212217, 45.405826, "donge"],
+[39.211975, 45.405775, "donge"],
+[39.211597, 45.405716, "donge"],
+[39.210986, 45.405630, "donge"],
+[39.210670, 45.405605, "donge"],
+[39.210616, 45.405625, "donge"],
+[39.210532, 45.405689, "donge"],
+[39.210334, 45.405904, "donge"],
+[39.210222, 45.405999, "dayanacaq"],
+[39.210063, 45.406134, "donge"],
+[39.209870, 45.406247, "donge"],
+[39.209624, 45.406392, "donge"],
+[39.209205, 45.406612, "donge"],
+[39.208897, 45.406784, "donge"],
+[39.208478, 45.407009, "donge"],
+[39.208170, 45.407095, "dayanacaq"],
+[39.207874, 45.407190, "donge"],
+[39.207537, 45.407292, "donge"],
+[39.207135, 45.407442, "donge"],
+[39.206714, 45.407553, "donge"],
+[39.206216, 45.407677, "donge"],
+[39.205719, 45.407824, "donge"],
+[39.205326, 45.407921, "donge"],
+[39.204946, 45.408019, "donge"],
+[39.204720, 45.408042, "donge"],
+[39.204550, 45.408048, "dayanacaq"],
+[39.204383, 45.408087, "donge"],
+[39.204290, 45.408170, "donge"],
+[39.204203, 45.408259, "donge"],
+[39.204080, 45.408327, "donge"],
+[39.203646, 45.408444, "donge"],
+[39.203307, 45.408550, "donge"],
+[39.202889, 45.408645, "donge"],
+[39.202564, 45.408700, "donge"],
+[39.202173, 45.408752, "donge"],
+[39.201833, 45.408754, "donge"],
+[39.201296, 45.408829, "donge"],
+[39.200837, 45.408891, "donge"],
+[39.200394, 45.408896, "donge"],
+[39.199969, 45.408939, "donge"],
+[39.199535, 45.409014, "donge"],
+[39.199130, 45.409023, "donge"],
+[39.198836, 45.409026, "donge"],
+[39.198514, 45.409113, "donge"],
+[39.198358, 45.409160, "dayanacaq"],
+[39.198013, 45.409250, "donge"],
+[39.197561, 45.409332, "donge"],
+[39.197153, 45.409439, "donge"],
+[39.196772, 45.409557, "donge"],
+[39.196348, 45.409658, "donge"],
+[39.195958, 45.409733, "donge"],
+[39.195703, 45.409761, "donge"],
+[39.195579, 45.409755, "donge"],
+[39.195404, 45.409726, "donge"],
+[39.195142, 45.409624, "donge"],
+[39.194943, 45.409482, "dayanacaq"],
+[39.194459, 45.409015, "donge"],
+[39.193774, 45.408295, "donge"],
+[39.193774, 45.408295, "donge"],
+[39.193685, 45.408198, "donge"],
+[39.193679, 45.408149, "donge"],
+[39.193699, 45.408091, "donge"],
+[39.193867, 45.407930, "dayanacaq"],
+[39.194475, 45.407392, "donge"],
+[39.194830, 45.407007, "donge"],
+[39.195327, 45.406513, "donge"],
+[39.195856, 45.405960, "donge"],
+[39.196116, 45.405645, "donge"],
+[39.196147, 45.405556, "donge"],
+[39.196133, 45.405469, "donge"],
+[39.196050, 45.405351, "donge"],
+[39.196004, 45.405306, "dayanacaq"],
+[39.195201, 45.404556, "donge"],
+[39.194392, 45.403759, "donge"],
+[39.193519, 45.402951, "donge"],
+[39.192826, 45.402240, "donge"],
+[39.192733, 45.402150, "donge"],
+[39.192696, 45.402083, "donge"],
+[39.192711, 45.402036, "donge"],
+[39.192985, 45.401792, "donge"],
+[39.193420, 45.401373, "donge"],
+[39.193904, 45.400868, "donge"],
+[39.194688, 45.400201, "donge"],
+[39.195017, 45.399862, "donge"],
+[39.195145, 45.399782, "donge"],
+[39.195348, 45.399770, "dayanacaq"],
+[39.195805, 45.399627, "donge"],
+[39.196143, 45.399339, "donge"],
+[39.196921, 45.398504, "donge"],
+[39.197480, 45.397822, "donge"],
+[39.197875, 45.397368, "donge"],
+[39.198207, 45.397014, "dayanacaq"],
+[39.198752, 45.396418, "donge"],
+[39.199134, 45.396098, "donge"],
+[39.199564, 45.395844, "donge"],
+[39.200143, 45.395467, "donge"],
+[39.200723, 45.395108, "donge"],
+[39.200801, 45.395009, "donge"],
+[39.200895, 45.394926, "donge"],
+[39.201531, 45.394515, "donge"],
+[39.202074, 45.394142, "donge"],
+[39.202737, 45.393788, "donge"],
+[39.202872, 45.393717, "dayanacaq"],
+[39.203496, 45.393351, "donge"],
+[39.204030, 45.393041, "donge"],
+[39.204453, 45.392820, "donge"],
+[39.204798, 45.392673, "donge"],
+[39.205161, 45.392505, "donge"],
+[39.205570, 45.392276, "donge"],
+[39.205923, 45.392030, "donge"],
+[39.206466, 45.391724, "donge"],
+[39.206534, 45.391650, "donge"],
+[39.206526, 45.391570, "donge"],
+[39.206465, 45.391519, "donge"],
+[39.206393, 45.391605, "donge"],
+[39.206228, 45.391726, "donge"],
+[39.205873, 45.391916, "donge"],
+[39.205560, 45.392159, "donge"],
+[39.205403, 45.392240, "dayanacaq"],
+[39.205081, 45.392439, "donge"],
+[39.204915, 45.392553, "donge"],
+[39.204581, 45.392713, "donge"],
+[39.204156, 45.392910, "donge"],
+[39.203749, 45.393157, "donge"],
+[39.203226, 45.393449, "donge"],
+[39.202994, 45.393575, "donge"],
+[39.202279, 45.393962, "donge"],
+[39.201604, 45.394400, "donge"],
+[39.201296, 45.394613, "donge"],
+[39.200827, 45.394912, "donge"],
+[39.200407, 45.395176, "donge"],
+[39.199933, 45.395481, "donge"],
+[39.199699, 45.395635, "dayanacaq"],
+[39.199403, 45.395855, "donge"],
+[39.199061, 45.396076, "donge"],
+[39.198782, 45.396320, "donge"],
+[39.198163, 45.396972, "donge"],
+[39.197696, 45.397482, "donge"],
+[39.197257, 45.398021, "donge"],
+[39.196925, 45.398426, "donge"],
+[39.196595, 45.398753, "donge"],
+[39.196205, 45.399163, "donge"],
+[39.195893, 45.399484, "donge"],
+[39.195545, 45.399641, "donge"],
+[39.195093, 45.399703, "donge"],
+[39.194941, 45.399782, "donge"],
+[39.194793, 45.399939, "donge"],
+[39.194083, 45.400570, "donge"],
+[39.193838, 45.400794, "dayanacaq"],
+[39.193219, 45.401410, "donge"],
+[39.192798, 45.401797, "donge"],
+[39.192623, 45.401982, "donge"],
+[39.192613, 45.402033, "donge"],
+[39.192633, 45.402121, "donge"],
+[39.192709, 45.402221, "donge"],
+[39.192792, 45.402314, "dayanacaq"],
+[39.193134, 45.402669, "donge"],
+[39.193558, 45.403086, "donge"],
+[39.194037, 45.403533, "donge"],
+[39.194467, 45.403931, "donge"],
+[39.194868, 45.404339, "donge"],
+[39.195225, 45.404660, "donge"],
+[39.195873, 45.405286, "donge"],
+[39.196074, 45.405500, "donge"],
+[39.196092, 45.405573, "donge"],
+[39.196047, 45.405650, "donge"],
+[39.195955, 45.405755, "dayanacaq"],
+[39.195440, 45.406312, "donge"],
+[39.194952, 45.406808, "donge"],
+[39.194474, 45.407332, "donge"],
+[39.194022, 45.407717, "donge"],
+[39.193684, 45.408019, "donge"],
+[39.193618, 45.408146, "donge"],
+[39.193574, 45.408282, "donge"],
+[39.193579, 45.408370, "donge"],
+[39.193702, 45.408521, "dayanacaq"],
+[39.193938, 45.408762, "donge"],
+[39.194284, 45.409141, "donge"],
+[39.194647, 45.409509, "donge"],
+[39.194930, 45.409793, "donge"],
+[39.195162, 45.409971, "donge"],
+[39.195410, 45.410063, "donge"],
+[39.195508, 45.410045, "dayanacaq"],
+[39.195965, 45.409978, "donge"],
+[39.196475, 45.409880, "donge"],
+[39.196978, 45.409734, "donge"],
+[39.197475, 45.409601, "donge"],
+[39.197930, 45.409540, "dayanacaq"]
+];
+    // ==========================================
+
+    let avtobusMelumatlari = [];
+    const butunDayanacaqlar = [], butunYollar = [], aktivAvtobuslar = [], canliAvtobuslar = {}; 
+    let unikalDayanacaqlar = [], fokuslanmisNomre = null; 
+    let currentNavBus = null;
+    let navBusesVisible = false;
+
+    const routeDatabase = {
+        "2": { reng: "#28a745", km: "20.3 km", saat: "06:30 - 21:30", qiymet: "0.50 AZN" },
+        "3": { reng: "#FF0000", km: "7.7 km", saat: "06:00 - 21:30", qiymet: "0.50 AZN" },
+        "4": { reng: "#007BFF", km: "16.5 km", saat: "07:00 - 21:30", qiymet: "0.50 AZN" },
+        "5": { reng: "#ff8c00", km: "17.4 km", saat: "06:15 - 21:30", qiymet: "0.50 AZN" }
+    };
+
+    function marSrutuFokusla(secilenNomre, kliklenenMarker = null) {
+        if (hedefMarkeri) yoluTemizle(); 
+
+        if (fokuslanmisNomre === secilenNomre) {
+            fokuslanmisNomre = null;
+            butunYollar.forEach(y => y.line.setStyle({opacity: 0})); 
+            let isStopsOn = document.getElementById('dayanacaq-toggle').checked;
+            unikalDayanacaqlar.forEach(d => {
+                d.marker.setIcon(getDayanacaqIkonu());
+                // YENİ MƏNTİQ: Ayara baxıb qərar verir
+                if (isStopsOn) {
+                    if (!map.hasLayer(d.marker)) map.addLayer(d.marker);
+                } else {
+                    if (map.hasLayer(d.marker)) map.removeLayer(d.marker);
+                }
+            }); 
+            aktivAvtobuslar.forEach(a => { if(!map.hasLayer(a.marker)) map.addLayer(a.marker); });
+        } else {
+            fokuslanmisNomre = secilenNomre;
+            butunYollar.forEach(y => y.line.setStyle({opacity: y.nomre === secilenNomre ? 1 : 0}));
+            unikalDayanacaqlar.forEach(d => {
+                // YENİ MƏNTİQ: Seçilmiş marşrutun dayanacaqları HƏMİŞƏ görünür (Ayar sönülü olsa belə!)
+                if(d.nomreler.includes(secilenNomre)) {
+                    let secilenReng = routeDatabase[secilenNomre].reng;
+                    d.marker.setIcon(getDayanacaqIkonu(secilenReng));
+                    if (!map.hasLayer(d.marker)) map.addLayer(d.marker);
+                } else { 
+                    if (map.hasLayer(d.marker)) map.removeLayer(d.marker); 
+                }
+            });
+            // (aşağıdakı aktivAvtobuslar... qisimləri toxunulmaz qalır)
+            aktivAvtobuslar.forEach(a => { 
+                if(a.nomre === secilenNomre) { if(!map.hasLayer(a.marker)) map.addLayer(a.marker); }
+                else { map.removeLayer(a.marker); } 
+            });
+            Object.values(canliAvtobuslar).forEach(a => { 
+                if(a.nomre === secilenNomre) { if(!map.hasLayer(a.marker)) map.addLayer(a.marker); }
+                else { map.removeLayer(a.marker); } 
+            });
+
+            if(kliklenenMarker) kliklenenMarker.openPopup(); 
+            
+            let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+            let l = langDB[dilKodu];
+            let detailTitle = document.getElementById('detail-title');
+            if(detailTitle) {
+                if(dilKodu === 'en') detailTitle.innerText = l.nomreliXett + " " + secilenNomre;
+                else if(dilKodu === 'ru') detailTitle.innerText = l.nomreliXett + " " + secilenNomre;
+                else detailTitle.innerText = secilenNomre + " " + l.nomreliXett;
+            }
+        }
+    }
+
+    db.collection("marsrutlar").onSnapshot((snapshot) => {
+        butunYollar.forEach(y => map.removeLayer(y.line));
+        unikalDayanacaqlar.forEach(d => map.removeLayer(d.marker));
+        aktivAvtobuslar.forEach(a => map.removeLayer(a.marker));
+        
+        butunYollar.length = 0; butunDayanacaqlar.length = 0;
+        unikalDayanacaqlar.length = 0; aktivAvtobuslar.length = 0;
+        avtobusMelumatlari.length = 0;
+
+        let firebaseYollari = {};
+        snapshot.forEach(doc => { 
+            if (doc.data().yol) { firebaseYollari[doc.id] = doc.data().yol.map(p => [p.lat, p.lng, p.tip]); }
+        });
+
+        const xettXus = {
+            "2": { reng: "#28a745", xettRengi: "green" }, "3": { reng: "#FF0000", xettRengi: "red" },
+            "4": { reng: "#007BFF", xettRengi: "blue" }, "5": { reng: "#FFD700", xettRengi: "#ff8c00" }
+        };
+
+        const yerliYollar = {
+            "2": typeof dataYol2 !== 'undefined' ? dataYol2 : [], "3": typeof dataYol3 !== 'undefined' ? dataYol3 : [],
+            "4": typeof dataYol4 !== 'undefined' ? dataYol4 : [], "5": typeof dataYol5 !== 'undefined' ? dataYol5 : []
+        };
+
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+
+        Object.keys(xettXus).forEach(nomre => {
+            let orijinalData = (firebaseYollari[nomre] && firebaseYollari[nomre].length > 0) ? firebaseYollari[nomre] : yerliYollar[nomre];
+            if (orijinalData && orijinalData.length > 0 && orijinalData[0][0] !== 'X') {
+                avtobusMelumatlari.push({
+                    nomre: nomre, reng: xettXus[nomre].reng, xettRengi: xettXus[nomre].xettRengi,
+                    orijinalData: orijinalData, yol: realYoluSeliqeliEt(orijinalData, 80), isReal: true
+                });
+            }
+        });
+
+        avtobusMelumatlari.forEach(xett => {
+            let coords = xett.orijinalData.map(n => [n[0], n[1]]);
+            var polyline = L.polyline(coords, {color: xett.xettRengi, weight: 6, opacity: (fokuslanmisNomre === xett.nomre ? 1 : 0)}).addTo(map);
+            butunYollar.push({ nomre: xett.nomre, line: polyline });
+
+            xett.orijinalData.forEach(noqte => {
+                if (noqte[2] === "dayanacaq") {
+                    let d = unikalDayanacaqlar.find(ud => mesafeHesabla(noqte[0], noqte[1], ud.lat, ud.lng) < 20);
+                    if (d) { 
+                        if (!d.nomreler.includes(xett.nomre)) {
+                            d.nomreler.push(xett.nomre);
+                            d.marker.setPopupContent(`<div style="text-align:center;"><b>${l.dayanacaqPopup}</b><br>${l.marsrutlarPopup}:<br><b style="font-size:16px; color:#2563eb;">${d.nomreler.join(', ')}</b></div>`);
+                        }
+                        butunDayanacaqlar.push({ nomre: xett.nomre, marker: d.marker, nomreler: d.nomreler });
+                    } else {
+                        let m = L.marker([noqte[0], noqte[1]], {icon: getDayanacaqIkonu()}).addTo(map).bindPopup(`<div style="text-align:center;"><b>${l.dayanacaqPopup}</b><br>${l.marsrutlarPopup}:<br><b style="font-size:16px; color:#2563eb;">${xett.nomre}</b></div>`);
+                        unikalDayanacaqlar.push({ lat: noqte[0], lng: noqte[1], marker: m, nomreler: [xett.nomre] });
+                        butunDayanacaqlar.push({ nomre: xett.nomre, marker: m, nomreler: [xett.nomre] });
+                        
+                        if (fokuslanmisNomre && !d.nomreler.includes(fokuslanmisNomre)) {
+                            map.removeLayer(m);
+                        } else if (fokuslanmisNomre && d.nomreler.includes(fokuslanmisNomre)) {
+                            m.setIcon(getDayanacaqIkonu(xett.reng));
+                        }
+                    }
+                }
+            });
+
+            let addimAraligi = Math.floor(xett.yol.length / 10);
+            for (let a = 0; a < 10; a++) {
+                let m = L.marker(xett.yol[a * addimAraligi], {icon: L.divIcon({ html: `<i class="fa-solid fa-bus" style="color: ${xett.reng}; font-size: 24px; text-shadow: 1px 1px 3px black;"></i>`, className: 'seffaf-ikon', iconSize: [24, 24], iconAnchor: [12, 12] })}).addTo(map);
+                
+                let busName = dilKodu === 'en' ? 'Bus ' + xett.nomre : dilKodu === 'ru' ? 'Автобус ' + xett.nomre : xett.nomre + ' ' + l.avtobusPopup;
+                m.bindPopup(`<b>${busName}</b>`);
+                
+                // Hər avtobusu paketləyirik
+                let avtObyekt = { nomre: xett.nomre, marker: m, marshrut: xett.yol, currentStep: a * addimAraligi };
+                
+                // Toxunanda nə baş verəcək?
+                m.on('click', function(e) { 
+                    if (currentNavBus === xett.nomre && enYaxsiSecimQlobal) { 
+                        // YENİ MƏNTİQ: Əgər hədəf seçilibsə və yol çəkilibsə, sistemi sıfırlama! Yalnız fokusu dəyiş.
+                        kliklenenAvtobus = avtObyekt; 
+                        avtobusFokusunuYenile(); 
+                    } else {
+                        // Əgər hədəf yoxdursa, adi vaxtdakı kimi marşrut panelini aç
+                        detallariGoster(xett.nomre); 
+                    }
+                });
+                
+                if(fokuslanmisNomre && fokuslanmisNomre !== xett.nomre) map.removeLayer(m);
+                aktivAvtobuslar.push(avtObyekt);
+            }
+        });
+
+        if(currentNavBus) {
+            toggleRouteBuses();
+        } else {
+            butunAvtobuslariDeyis();
+            dayanacaqlariDeyis();
+        }
+    });
+
+    setInterval(() => {
+        aktivAvtobuslar.forEach(avt => {
+            avt.currentStep = (avt.currentStep + 1) % avt.marshrut.length;
+            avt.marker.setLatLng(avt.marshrut[avt.currentStep]);
+        });
+        
+        // CANLI FOKUS ÜÇÜN BURA ƏLAVƏ ET:
+        if (enYaxsiSecimQlobal && navBusesVisible) {
+            avtobusFokusunuYenile();
+        }
+    }, 20); 
+
+    // --- CANLI AVTOBUSLAR (Firebase) ---
+   // --- CANLI AVTOBUSLAR (Firebase) ---
+    function getCanliAvtobusIkonu(nomre, status) {
+        const rengler = {"2": "#28a745", "3": "#FF0000", "4": "#007BFF", "5": "#FFD700"};
+        let reng = rengler[nomre] || "black";
+        
+        let ikonKlas = 'fa-bus';
+        let ikonRengi = reng;
+        
+        // Əgər fasilədədirsə kofe stəkanı
+        if (status === 'fasile') {
+            ikonKlas = 'fa-mug-hot';
+            ikonRengi = '#f59e0b'; // Sarımtıl/Narıncı
+        } 
+        // Əgər xarab olubsa, yanıb-sönən xəbərdarlıq işarəsi!
+        else if (status === 'xarab') {
+            ikonKlas = 'fa-triangle-exclamation fa-fade'; // fa-fade yanıb-sönmə effekti verir
+            ikonRengi = '#ef4444'; // Qırmızı rəng
+        }
+
+        return L.divIcon({ 
+            html: `<i class="fa-solid ${ikonKlas}" style="color: ${ikonRengi}; font-size: 24px; text-shadow: 1px 1px 3px rgba(0,0,0,0.8);"></i>`, 
+            className: 'seffaf-ikon', 
+            iconSize: [24, 24], 
+            iconAnchor: [12, 12] 
+        });
+    }
+
+    // BURA İTMİŞDİ, YENİDƏN ƏLAVƏ EDİRİK:
+    // BURA İTMİŞDİ, YENİDƏN ƏLAVƏ EDİRİK:
+    db.collection("avtobuslar").onSnapshot((snapshot) => {
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+
+        snapshot.docChanges().forEach((change) => {
+            let data = change.doc.data(), nomre = change.doc.id; 
+            
+            // YENİ ƏLAVƏ: Əgər sürücünün GPS-i hələ koordinat göndərməyibsə, sistem çökməsin deyə gözləyirik!
+            if (!data.lat || !data.lng) return;
+
+            // Passivdirsə (sürücü işi bitiribsə), xəritədən tamamilə sil
+            if (data.status === "passiv") { 
+                if (canliAvtobuslar[nomre]) { map.removeLayer(canliAvtobuslar[nomre].marker); delete canliAvtobuslar[nomre]; } 
+                return; 
+            }
+
+            let busName = dilKodu === 'en' ? 'Bus ' + nomre : dilKodu === 'ru' ? 'Автобус ' + nomre : nomre + ' ' + (l.avtobusPopup || "Nömrəli Avtobus");
+            
+            // Statusa görə popap (balaca pəncərə) yazısını təyin edirik
+            let statusYazisi = l.canliPopup || "CANLI";
+            if (data.status === 'fasile') statusYazisi = l.fasilePopup || "☕ Fasilə";
+            if (data.status === 'xarab') statusYazisi = `<span style="color:#ef4444; font-weight:900;">${l.xarabPopup || "⚠️ Xarab"}</span>`;
+
+            let tamPopapMətn = `<div style="text-align:center;"><b>${busName}</b><br>${statusYazisi}</div>`;
+
+            if (!canliAvtobuslar[nomre]) {
+                // YENİ ƏLAVƏ: zIndexOffset: 9999 qoyduq ki, real avtobus saxta (fırlanan) avtobusların ALTINDA qalmasın!
+                let m = L.marker([data.lat, data.lng], { icon: getCanliAvtobusIkonu(nomre, data.status), zIndexOffset: 9999 }).addTo(map).bindPopup(tamPopapMətn);
+                
+                m.on('click', (e) => detallariGoster(nomre));
+                if ((currentNavBus && currentNavBus !== nomre) || (fokuslanmisNomre && fokuslanmisNomre !== nomre)) { map.removeLayer(m); }
+                canliAvtobuslar[nomre] = { marker: m, nomre: nomre };
+            } else {
+                canliAvtobuslar[nomre].marker.setLatLng([data.lat, data.lng]);
+                canliAvtobuslar[nomre].marker.setIcon(getCanliAvtobusIkonu(nomre, data.status));
+                canliAvtobuslar[nomre].marker.setPopupContent(tamPopapMətn); // Yazını da yeniləyirik!
+            }
+            if(!currentNavBus) butunAvtobuslariDeyis();
+        });
+    });
+    const inputSahasi = document.getElementById('hedefInput');
+    const axtarBtn = document.getElementById('axtarBtn');
+    const temizleBtn = document.getElementById('temizleBtn');
+    const historyDropdown = document.getElementById('historyDropdown');
+    let axtarisTarixcesi = JSON.parse(localStorage.getItem('smartCityHistory')) || [];
+
+    function tarixceGoster() {
+        if (axtarisTarixcesi.length === 0) return;
+        historyDropdown.innerHTML = '';
+        axtarisTarixcesi.forEach(mekan => {
+            let li = document.createElement('li');
+            li.innerHTML = `<i class="fa-solid fa-clock-rotate-left" style="color: #94a3b8;"></i> ${mekan}`;
+            li.onclick = () => { inputSahasi.value = mekan; historyDropdown.style.display = 'none'; yeniArama(); };
+            historyDropdown.appendChild(li);
+        });
+        historyDropdown.style.display = 'flex';
+    }
+
+    function tarixceYaddaSaxla(mekan) {
+        axtarisTarixcesi = axtarisTarixcesi.filter(item => item !== mekan);
+        axtarisTarixcesi.unshift(mekan);
+        if(axtarisTarixcesi.length > 5) axtarisTarixcesi.pop(); 
+        localStorage.setItem('smartCityHistory', JSON.stringify(axtarisTarixcesi));
+    }
+
+    inputSahasi.addEventListener('focus', tarixceGoster);
+    document.addEventListener('click', (e) => { if(!e.target.closest('#arama-container')) historyDropdown.style.display = 'none'; });
+    inputSahasi.addEventListener('keypress', function(e) { if (e.key === 'Enter') { e.preventDefault(); historyDropdown.style.display = 'none'; yeniArama(); } });
+
+    let hedefMarkeri = null;
+    let interaktivXetler = []; 
+    let canliBusYoluLayer = null; // Canlı avtobus xətti üçün yaddaş
+    let kliklenenAvtobus = null;
+
+    function avtobusYolHesabla(busNomre, lat1, lng1, lat2, lng2) {
+        let xett = avtobusMelumatlari.find(a => a.nomre === busNomre);
+        if (!xett) return Infinity;
+        let yol = xett.yol;
+        let minD1 = Infinity, idx1 = 0; let minD2 = Infinity, idx2 = 0;
+        for(let i=0; i<yol.length; i++) {
+            let d1 = mesafeHesabla(lat1, lng1, yol[i][0], yol[i][1]);
+            if(d1 < minD1) { minD1 = d1; idx1 = i; }
+            let d2 = mesafeHesabla(lat2, lng2, yol[i][0], yol[i][1]);
+            if(d2 < minD2) { minD2 = d2; idx2 = i; }
+        }
+        if(idx1 === idx2) return { mesafe: 0, idxStart: idx1, idxEnd: idx2 };
+        let mesafe = 0; let curr = idx1; let qoruma = 0; 
+        while(curr !== idx2 && qoruma < yol.length + 5) {
+            let next = (curr + 1) % yol.length; 
+            mesafe += mesafeHesabla(yol[curr][0], yol[curr][1], yol[next][0], yol[next][1]);
+            curr = next; qoruma++;
+        }
+        return { mesafe: mesafe, idxStart: idx1, idxEnd: idx2 };
+    }
+
+    function toggleRouteBuses() {
+        if(!currentNavBus) return;
+        let btnSpan = document.getElementById('txt-avt-show');
+        
+        let yaddaQalanDil = localStorage.getItem('secilmisDil') || 'az';
+        let dil = langDB[yaddaQalanDil];
+
+        if (navBusesVisible) {
+            aktivAvtobuslar.forEach(a => map.removeLayer(a.marker));
+            Object.values(canliAvtobuslar).forEach(a => map.removeLayer(a.marker));
+            navBusesVisible = false; if(btnSpan) btnSpan.innerText = dil.avtobusGoster;
+        } else {
+            aktivAvtobuslar.forEach(a => { if(a.nomre === currentNavBus) map.addLayer(a.marker); });
+            Object.values(canliAvtobuslar).forEach(a => { if(a.nomre === currentNavBus) map.addLayer(a.marker); });
+            navBusesVisible = true; if(btnSpan) btnSpan.innerText = dil.avtobusGizlet;
+        }
+    }
+
+    function yoluTemizle() {
+        if(hedefMarkeri) { map.removeLayer(hedefMarkeri); hedefMarkeri = null; }
+        interaktivXetler.forEach(y => map.removeLayer(y)); interaktivXetler = [];
+        if(canliBusYoluLayer) { map.removeLayer(canliBusYoluLayer); canliBusYoluLayer = null; }
+        kliklenenAvtobus = null; 
+        
+        if (fokuslanmisNomre) { fokuslanmisNomre = null; butunYollar.forEach(y => y.line.setStyle({opacity: 0})); }
+        currentNavBus = null; navBusesVisible = false;
+        let btnToggle = document.getElementById('toggleBusesBtn');
+        if(btnToggle) btnToggle.style.display = 'none';
+
+        axtarilanYerQlobal = "";
+        enYaxsiSecimQlobal = null;
+
+        aktivAvtobuslar.forEach(a => { if (!map.hasLayer(a.marker)) map.addLayer(a.marker); });
+        Object.values(canliAvtobuslar).forEach(a => { if (!map.hasLayer(a.marker)) map.addLayer(a.marker); });
+
+        let checkbox = document.getElementById('dayanacaq-toggle');
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+
+        unikalDayanacaqlar.forEach(d => {
+            d.marker.setIcon(getDayanacaqIkonu());
+            d.marker.setPopupContent(`<div style="text-align:center;"><b>${l.dayanacaqPopup}</b><br>${l.marsrutlarPopup}:<br><b style="font-size:16px; color:#2563eb;">${d.nomreler.join(', ')}</b></div>`);
+            
+            // Ayar "Gizlət"dirsə, hamısını qeyd-şərtsiz silir!
+            if (checkbox && checkbox.checked) {
+                if (!map.hasLayer(d.marker)) map.addLayer(d.marker);
+            } else {
+                if (map.hasLayer(d.marker)) map.removeLayer(d.marker);
+            }
+        });
+
+        temizleBtn.style.setProperty('display', 'none', 'important');
+        axtarBtn.style.display = 'flex'; inputSahasi.value = "";
+        
+        // QEYD: Buradakı 'map.setView' kodunu sildim ki, ekran hoppanıb adamı çaşdırmasın!
+        
+        avtobusFokusunuYenile();
+    }
+
+    async function yeniArama() {
+        let axtarisSozu = inputSahasi.value.trim();
+        if (!axtarisSozu) { alert("Zəhmət olmasa getmək istədiyiniz yeri daxil edin."); return; }
+        let url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(axtarisSozu)}&viewbox=45.35,39.25,45.45,39.15&bounded=1`;
+        try {
+            let response = await fetch(url); let data = await response.json();
+            if (data && data.length > 0) {
+                let hLat = parseFloat(data[0].lat); let hLng = parseFloat(data[0].lon);
+                let qisaAd = data[0].display_name.split(',')[0];
+                tarixceYaddaSaxla(axtarisSozu); yolTap(hLat, hLng, qisaAd); 
+            } else { alert("Axtardığınız məkan tapılmadı. Fərqli sözlərlə cəhd edin."); }
+        } catch (error) { alert("Axtarış zamanı xəta baş verdi. İnternet bağlantınızı yoxlayın."); }
+    }
+
+    async function yolTap(hLat, hLng, axtarilanYer) {
+        if (!menimMarkerim) { alert("Məkanınız tapılmayıb. GPS-in aktiv olduğundan əmin olun."); return; }
+        let uLat = menimMarkerim.getLatLng().lat; let uLng = menimMarkerim.getLatLng().lng;
+        if(hedefMarkeri) map.removeLayer(hedefMarkeri);
+        interaktivXetler.forEach(y => map.removeLayer(y)); interaktivXetler = [];
+        if(fokuslanmisNomre) { 
+            fokuslanmisNomre = null; 
+            butunYollar.forEach(y => y.line.setStyle({opacity: 0})); 
+            let isStopsOn = document.getElementById('dayanacaq-toggle').checked;
+            unikalDayanacaqlar.forEach(d => {
+                d.marker.setIcon(getDayanacaqIkonu());
+                if (isStopsOn) { if (!map.hasLayer(d.marker)) map.addLayer(d.marker); } 
+                else { if (map.hasLayer(d.marker)) map.removeLayer(d.marker); }
+            });
+        }
+
+        axtarilanYerQlobal = axtarilanYer;
+        // YENİ: Başqa yer seçildiyi üçün köhnə trayektoriya və seçimləri dərhal təmizləyirik
+        if (canliBusYoluLayer) {
+            map.removeLayer(canliBusYoluLayer);
+            canliBusYoluLayer = null;
+        }
+        kliklenenAvtobus = null; // Əvvəlki kliklədiyimiz avtobus yaddaşdan silinsin
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+
+        let hedefIkon = L.divIcon({ html: `<i class="fa-solid fa-location-dot" style="color: #ef4444; font-size: 36px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);"></i>`, className: 'seffaf-ikon', iconSize: [36,36], iconAnchor: [18,36] });
+        hedefMarkeri = L.marker([hLat, hLng], {icon: hedefIkon}).addTo(map).bindPopup(`<b>${l.hedefPopup}:</b> ${axtarilanYer}`).openPopup();
+
+        let enYaxsiSecim = null; let minSistemXali = Infinity;
+        for (let i = 0; i < unikalDayanacaqlar.length; i++) {
+            let d1 = unikalDayanacaqlar[i];
+            let userPiyada = mesafeHesabla(uLat, uLng, d1.lat, d1.lng);
+            if (userPiyada > 800) continue;
+            for (let j = 0; j < unikalDayanacaqlar.length; j++) {
+                let d2 = unikalDayanacaqlar[j];
+                let hedefPiyada = mesafeHesabla(hLat, hLng, d2.lat, d2.lng);
+                if (hedefPiyada > 800) continue;
+                let ortaqAvtobuslar = d1.nomreler.filter(nomre => d2.nomreler.includes(nomre));
+                for (let b = 0; b < ortaqAvtobuslar.length; b++) {
+                    let busNomre = ortaqAvtobuslar[b];
+                    let avtData = avtobusYolHesabla(busNomre, d1.lat, d1.lng, d2.lat, d2.lng);
+                    let xal = (userPiyada * 10) + avtData.mesafe + (hedefPiyada * 10);
+                    if (xal < minSistemXali) {
+                        minSistemXali = xal;
+                        enYaxsiSecim = { bus: busNomre, start: d1, end: d2, idxStart: avtData.idxStart, idxEnd: avtData.idxEnd };
+                    }
+                }
+            }
+        }
+
+        if (enYaxsiSecim) {
+            butunYollar.forEach(y => y.line.setStyle({opacity: 0}));
+            unikalDayanacaqlar.forEach(d => map.removeLayer(d.marker));
+            aktivAvtobuslar.forEach(a => map.removeLayer(a.marker));
+            Object.values(canliAvtobuslar).forEach(a => map.removeLayer(a.marker));
+
+            currentNavBus = enYaxsiSecim.bus; navBusesVisible = false;
+            enYaxsiSecimQlobal = enYaxsiSecim;
+
+            let btnToggle = document.getElementById('toggleBusesBtn');
+            let txtAvtShow = document.getElementById('txt-avt-show');
+            if(btnToggle) btnToggle.style.display = 'flex';
+            if(txtAvtShow) txtAvtShow.innerText = l.avtobusGoster;
+
+            let secilenAvtobus = avtobusMelumatlari.find(a => a.nomre === enYaxsiSecim.bus);
+            let yolArreyi = secilenAvtobus.yol;
+            let lazimliYolCoords = []; let p = enYaxsiSecim.idxStart; let qoruma = 0;
+            while (p !== enYaxsiSecim.idxEnd && qoruma < yolArreyi.length) {
+                lazimliYolCoords.push([yolArreyi[p][0], yolArreyi[p][1]]);
+                p = (p + 1) % yolArreyi.length; qoruma++;
+            }
+            lazimliYolCoords.push([yolArreyi[enYaxsiSecim.idxEnd][0], yolArreyi[enYaxsiSecim.idxEnd][1]]);
+
+            let avtobusHissesi = L.polyline(lazimliYolCoords, {color: secilenAvtobus.reng, weight: 8, opacity: 1}).addTo(map);
+            interaktivXetler.push(avtobusHissesi);
+            let piyada1 = L.polyline([[uLat, uLng], [enYaxsiSecim.start.lat, enYaxsiSecim.start.lng]], {color: '#1e293b', dashArray: '5, 8', weight: 4}).addTo(map);
+            let piyada2 = L.polyline([[enYaxsiSecim.end.lat, enYaxsiSecim.end.lng], [hLat, hLng]], {color: '#1e293b', dashArray: '5, 8', weight: 4}).addTo(map);
+            interaktivXetler.push(piyada1, piyada2);
+
+            enYaxsiSecim.start.marker.setIcon(getDayanacaqIkonu(secilenAvtobus.reng));
+            map.addLayer(enYaxsiSecim.start.marker);
+            
+            let mAd = dilKodu === 'en' ? `Route ${enYaxsiSecim.bus}` : dilKodu === 'ru' ? `Маршрут ${enYaxsiSecim.bus}` : dilKodu === 'tr' ? `${enYaxsiSecim.bus} Numara` : `${enYaxsiSecim.bus} Nömrə`;
+            enYaxsiSecim.start.marker.bindPopup(`<b>${l.buradanMinin} ${mAd}</b>`).openPopup();
+
+            enYaxsiSecim.end.marker.setIcon(getDayanacaqIkonu("#ef4444")); 
+            map.addLayer(enYaxsiSecim.end.marker);
+            enYaxsiSecim.end.marker.bindPopup(`<b>${l.buradaDusun}</b>`);
+
+            let tamGornusBounds = avtobusHissesi.getBounds();
+            tamGornusBounds.extend([uLat, uLng]); // Sənin hazırkı məkanını çərçivəyə daxil edir
+            tamGornusBounds.extend([hLat, hLng]); // Hədəf məkanı çərçivəyə daxil edir
+            map.fitBounds(tamGornusBounds, {paddingTopLeft: [50, 80], paddingBottomRight: [50, 150]});
+            axtarBtn.style.display = 'none'; temizleBtn.style.setProperty('display', 'flex', 'important');
+        } else { alert(`Təəssüf ki, bu məkana (800m yaxınlığına) gedən avtobus tapılmadı.`); }
+    }
+
+    let basiliTaymer = null; map.doubleClickZoom.disable(); 
+    function getMekanAd() { return langDB[localStorage.getItem('secilmisDil') || 'az'].secilmisMekan; }
+    
+    map.on('dblclick', function(e) { yolTap(e.latlng.lat, e.latlng.lng, getMekanAd()); });
+    map.on('mousedown touchstart', function(e) { basiliTaymer = setTimeout(() => { yolTap(e.latlng.lat, e.latlng.lng, getMekanAd()); }, 2000); });
+    map.on('mouseup touchend touchmove mousemove', function(e) { clearTimeout(basiliTaymer); });
+    map.on('contextmenu', function(e) { yolTap(e.latlng.lat, e.latlng.lng, getMekanAd()); });
+
+    function solPaneliDeyis() {
+        let panel = document.getElementById('left-panel');
+        let btn = document.getElementById('panel-ac-btn');
+        
+        if (panel.classList.contains('aciq')) { 
+            // Panel BAĞLANANDA
+            panel.classList.remove('aciq'); 
+            btn.style.display = 'flex'; 
+        } else { 
+            // Panel AÇILANDA -> Hər şeyi sıfırlayıb 0-dan təmiz açırıq!
+            document.getElementById('route-detail-view').style.display = 'none';
+            document.getElementById('route-list-view').style.display = 'block';
+            yoluTemizle(); // Xəritədə qalan seçilmiş tək marşrutu da sıfırlayır ki, hamısı görünsün
+            
+            panel.classList.add('aciq'); 
+            btn.style.display = 'none'; 
+        }
+    }
+
+    function detallariGoster(nomre) {
+        marSrutuFokusla(nomre);
+        let data = routeDatabase[nomre];
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+
+        if(data) {
+            let basliq = nomre + " " + l.nomreliXett;
+            if(dilKodu === 'en') basliq = l.nomreliXett + " " + nomre;
+            if(dilKodu === 'ru') basliq = l.nomreliXett + " " + nomre;
+
+            document.getElementById('detail-title').innerText = basliq;
+            document.getElementById('detail-km').innerText = data.km;
+            document.getElementById('detail-saat').innerText = data.saat;
+            document.getElementById('detail-qiymet').innerText = data.qiymet;
+            document.getElementById('detail-header-icon').style.backgroundColor = data.reng;
+        }
+        document.getElementById('route-list-view').style.display = 'none';
+        document.getElementById('route-detail-view').style.display = 'block';
+    }
+
+    function geriQayit() {
+        document.getElementById('route-detail-view').style.display = 'none';
+        document.getElementById('route-list-view').style.display = 'block';
+        yoluTemizle(); // Bu mütləq olmalıdır ki, paneldən çıxanda xəritə təmizlənsin!
+    }
+
+    function tamEkran() {
+        let elem = document.documentElement;
+        if (!document.fullscreenElement) {
+            if (elem.requestFullscreen) elem.requestFullscreen();
+            else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen(); 
+        } else {
+            if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+    }
+
+    function dayanacaqlariDeyis() {
+        let checkbox = document.getElementById('dayanacaq-toggle');
+        let text = document.getElementById('toggle-text');
+        let yaddaQalanDil = localStorage.getItem('secilmisDil') || 'az';
+        let dil = langDB[yaddaQalanDil];
+
+        localStorage.setItem('smartCityStops', checkbox.checked); // Yadda saxlayırıq
+
+        if (checkbox && checkbox.checked) {
+            if(text) text.innerText = dil.dayanacaqGoster;
+            unikalDayanacaqlar.forEach(d => { if (!map.hasLayer(d.marker)) map.addLayer(d.marker); });
+        } else {
+            if(text) text.innerText = dil.dayanacaqGizlet;
+            unikalDayanacaqlar.forEach(d => { if (map.hasLayer(d.marker)) map.removeLayer(d.marker); });
+        }
+    }
+
+    function butunAvtobuslariDeyis() {
+        let checkbox = document.getElementById('bus-toggle');
+        let text = document.getElementById('bus-toggle-text');
+        let yaddaQalanDil = localStorage.getItem('secilmisDil') || 'az';
+        let dil = langDB[yaddaQalanDil];
+
+        localStorage.setItem('smartCityBuses', checkbox.checked); // Yadda saxlayırıq
+
+        if (checkbox.checked) {
+            text.innerText = dil.avtobusGoster;
+            aktivAvtobuslar.forEach(a => { if (!map.hasLayer(a.marker)) map.addLayer(a.marker); });
+            Object.values(canliAvtobuslar).forEach(a => { if (!map.hasLayer(a.marker)) map.addLayer(a.marker); });
+        } else {
+            text.innerText = dil.avtobusGizlet;
+            aktivAvtobuslar.forEach(a => { if (map.hasLayer(a.marker)) map.removeLayer(a.marker); });
+            Object.values(canliAvtobuslar).forEach(a => { if (map.hasLayer(a.marker)) map.removeLayer(a.marker); });
+        }
+    }
+
+    setTimeout(function() {
+        var splash = document.getElementById("splash");
+        if(splash) { splash.style.opacity = '0'; setTimeout(() => splash.style.display = 'none', 500); }
+    }, 1500); 
+    // --- TƏCİLİ BİLDİRİŞLƏR (ZƏNG) MƏNTİQİ ---
+    // --- TƏCİLİ BİLDİRİŞLƏR (ZƏNG) MƏNTİQİ ---
+    function bildirisleriAc() {
+        let modal = document.getElementById('alerts-modal');
+        if (modal.classList.contains('aciq')) {
+            bildirisleriBagla();
+        } else {
+            ayarlariBagla();
+            yardimiBagla();
+            reyBagla();
+            modal.classList.add('aciq');
+            
+            // Paneli açan kimi qırmızı rəqəmi söndürürük
+            let visibleCount = document.querySelectorAll('.alert-item').length;
+            localStorage.setItem('oxunmusBildirisSayı', visibleCount);
+            document.getElementById('bildiris-sayi').classList.remove('active');
+        }
+    }
+
+    function bildirisleriBagla() {
+        document.getElementById('alerts-modal').classList.remove('aciq');
+    }
+
+    map.on('click', function(e) { 
+        bildirisleriBagla(); 
+        
+        // Paneli açıb hər hansı marşruta baxırsansa, boş yerə basan kimi çıxır
+        if (fokuslanmisNomre && !hedefMarkeri) {
+            geriQayit(); 
+        }
+
+        // Əgər trayektoriya (yol) çəkmisənsə, boş yerə basan kimi hər şey itir!
+        if (hedefMarkeri || canliBusYoluLayer) {
+            yoluTemizle();
+        }
+    });
+    db.collection("bildirisler").orderBy("tarix", "desc").onSnapshot((snapshot) => {
+        const siyahıDiv = document.getElementById('alerts-siyahisi');
+        const badge = document.getElementById('bildiris-sayi');
+        
+        // İstifadəçinin daha əvvəl sildiyi ("x"-ə basdığı) bildirişləri çəkirik
+        let gizledilenler = JSON.parse(localStorage.getItem('gizliBildirisler')) || [];
+        
+        let html = "";
+        let gorunenSay = 0;
+
+        snapshot.forEach((doc) => {
+            if (gizledilenler.includes(doc.id)) return; // Əgər istifadəçi bunu silibsə, atla!
+            
+            let d = doc.data();
+            gorunenSay++;
+            let vaxt = "İndi";
+            if (d.tarix) {
+                let date = d.tarix.toDate();
+                let saat = String(date.getHours()).padStart(2, '0');
+                let deq = String(date.getMinutes()).padStart(2, '0');
+                vaxt = `${saat}:${deq}`;
+            }
+
+            html += `
+                <div class="alert-item" id="alert-${doc.id}">
+                    <button class="alert-close-btn" onclick="gizletBildiris('${doc.id}')"><i class="fa-solid fa-xmark"></i></button>
+                    <h4 style="padding-right: 20px;"><i class="fa-solid fa-circle-exclamation"></i> ${d.basliq}</h4>
+                    <p>${d.mesaj}</p>
+                    <span class="alert-time">${vaxt}</span>
+                </div>
+            `;
+        });
+
+        if (gorunenSay === 0) {
+            siyahıDiv.innerHTML = '<div class="no-alerts">Hələ heç bir təcili xəbərdarlıq yoxdur.</div>';
+            badge.classList.remove('active');
+            return;
+        }
+
+        siyahıDiv.innerHTML = html;
+
+        // Qırmızı sayğacın idarəsi
+        let evvelkiBaxilanSay = parseInt(localStorage.getItem('oxunmusBildirisSayı')) || 0;
+        let oxunmamis = gorunenSay - evvelkiBaxilanSay;
+        
+        if (oxunmamis > 0 && !document.getElementById('alerts-modal').classList.contains('aciq')) {
+            badge.innerText = oxunmamis > 9 ? "9+" : oxunmamis;
+            badge.classList.add('active');
+        } else if (document.getElementById('alerts-modal').classList.contains('aciq')) {
+             localStorage.setItem('oxunmusBildirisSayı', gorunenSay);
+             badge.classList.remove('active');
+        }
+    });
+
+    // "X" düyməsinə basılanda işləyəcək funksiya
+    // "X" düyməsinə basılanda işləyəcək funksiya
+    window.gizletBildiris = function(id) {
+        // 1. LocalStorage-a əlavə edirik ki, səhifəni yeniləyəndə bu bildiriş bir daha gəlməsin
+        let gizledilenler = JSON.parse(localStorage.getItem('gizliBildirisler')) || [];
+        if (!gizledilenler.includes(id)) {
+            gizledilenler.push(id);
+            localStorage.setItem('gizliBildirisler', JSON.stringify(gizledilenler));
+        }
+
+        // 2. Ekrandan həmin bildiriş qutusunu (div-i) dərhal silirik
+        let alertItem = document.getElementById('alert-' + id);
+        if (alertItem) {
+            alertItem.remove();
+        }
+
+        // 3. Əgər ekranda heç nə qalmadısa, "boşdur" mesajı göstəririk
+        let siyahıDiv = document.getElementById('alerts-siyahisi');
+        let visibleCount = siyahıDiv.querySelectorAll('.alert-item').length;
+        
+        if (visibleCount === 0) {
+            siyahıDiv.innerHTML = '<div class="no-alerts">Hələ heç bir təcili xəbərdarlıq yoxdur.</div>';
+        }
+
+        // Qırmızı rəqəm sayğacını da yeni saya uyğunlaşdırırıq
+        localStorage.setItem('oxunmusBildirisSayı', visibleCount);
+    };
+    
+    // ==========================================
+    // --- AUTH VƏ TƏQDİMAT (STORY) MƏNTİQİ ---
+    // ==========================================
+    let cariHekayeAdimi = 0;
+    let isSignUpMode = false;
+    const auth = firebase.auth();
+    
+    auth.onAuthStateChanged(user => {
+        let isGuest = localStorage.getItem('isGuest') === 'true';
+        if (user || isGuest) {
+            document.getElementById('auth-overlay').classList.remove('aciq');
+            hekayeniYoxla(); // Giriş edibsə hekayəyə baxaq
+        } else {
+            document.getElementById('auth-overlay').classList.add('aciq');
+        }
+    });
+
+    window.toggleAuthMode = function(e) {
+        e.preventDefault();
+        isSignUpMode = !isSignUpMode;
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+        
+        document.getElementById('txt-hesab-yox').innerText = isSignUpMode ? l.hesabVar : l.hesabYox;
+        document.getElementById('txt-daxil-ol').innerHTML = isSignUpMode ? l.qeydiyyat : l.daxilOl;
+    };
+
+    window.emailGiris = function() {
+        let email = document.getElementById('auth-email').value;
+        let pass = document.getElementById('auth-pass').value;
+        if(!email || !pass) { alert("Xanaları doldurun!"); return; }
+        
+        if (isSignUpMode) {
+            auth.createUserWithEmailAndPassword(email, pass).then(cred => {
+                db.collection("users").doc(cred.user.uid).set({ email: email, tarix: new Date() });
+            }).catch(err => alert("Qeydiyyat xətası: " + err.message));
+        } else {
+            auth.signInWithEmailAndPassword(email, pass).catch(error => {
+                if (error.code === 'auth/user-not-found') {
+                    alert("Belə hesab tapılmadı. Aşağıdan 'Qeydiyyat' bölməsinə keçin.");
+                } else if (error.code === 'auth/wrong-password') {
+                    alert("Şifrə yanlışdır.");
+                } else { 
+                    alert(error.message); 
+                }
+            });
+        }
+    };
+
+    window.googleGiris = function() {
+        let provider = new firebase.auth.GoogleAuthProvider();
+        auth.signInWithPopup(provider).then(result => {
+            db.collection("users").doc(result.user.uid).set({ email: result.user.email, ad: result.user.displayName }, {merge: true});
+        }).catch(err => console.log(err));
+    };
+
+    window.qonaqGiris = function() {
+        localStorage.setItem('isGuest', 'true');
+        document.getElementById('auth-overlay').classList.remove('aciq');
+        hekayeniYoxla();
+    };
+
+    function hekayeniYoxla() {
+        let tourDone = localStorage.getItem('isTourCompleted') === 'true';
+        if(!tourDone) {
+            document.getElementById('story-overlay').classList.add('aciq');
+            hekayeniGoster(0);
+        }
+    }
+
+    window.hekayeniGoster = function(index) {
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let l = langDB[dilKodu];
+        
+        const hekayeler = [
+            { id: 0, icon: '<i class="fa-solid fa-city" style="color: #f59e0b;"></i>', t: l.st1T, d: l.st1D },
+            { id: 1, icon: '<i class="fa-solid fa-map-location-dot" style="color: #3b82f6;"></i>', t: l.st2T, d: l.st2D },
+            { id: 2, icon: '<i class="fa-solid fa-bus-simple" style="color: #10b981;"></i>', t: l.st3T, d: l.st3D },
+            { id: 3, icon: '<i class="fa-solid fa-bell" style="color: #ef4444;"></i>', t: l.st4T, d: l.st4D }
+        ];
+
+        document.getElementById('story-icon').innerHTML = hekayeler[index].icon;
+        document.getElementById('story-title').innerText = hekayeler[index].t;
+        document.getElementById('story-desc').innerText = hekayeler[index].d;
+        
+        let btnNextText = document.getElementById('txt-next');
+        let prevArrow = document.getElementById('story-prev-btn');
+        let nextArrow = document.getElementById('story-next-btn-arrow');
+
+        // Sol oxu 1-ci ekranda gizlət
+        if (index === 0) { prevArrow.style.display = 'none'; } 
+        else { prevArrow.style.display = 'block'; }
+        
+        // Son ekranda sağ oxu gizlət, 'Başla' et
+        if (index === 3) { 
+            btnNextText.innerHTML = l.finish + ' <i class="fa-solid fa-check"></i>'; 
+            nextArrow.style.display = 'none';
+        } else { 
+            btnNextText.innerHTML = l.next + ' <i class="fa-solid fa-arrow-right"></i>'; 
+            nextArrow.style.display = 'block';
+        }
+
+        // Barları doldurmaq
+        let bars = document.querySelectorAll('.story-bar');
+        bars.forEach((bar, i) => {
+            if (i <= index) bar.classList.add('dolu');
+            else bar.classList.remove('dolu');
+        });
+    };
+
+    window.hekayeIleri = function() {
+        if (cariHekayeAdimi < 3) { 
+            cariHekayeAdimi++; 
+            hekayeniGoster(cariHekayeAdimi); 
+        } else { 
+            hekayeniBitir(); 
+        }
+    };
+
+    window.hekayeGeri = function() {
+        if (cariHekayeAdimi > 0) { 
+            cariHekayeAdimi--; 
+            hekayeniGoster(cariHekayeAdimi); 
+        }
+    };
+
+    window.hekayeniBitir = function() {
+        localStorage.setItem('isTourCompleted', 'true');
+        document.getElementById('story-overlay').classList.remove('aciq');
+    };
+    // --- PROFİL VƏ ŞİFRƏ YENİLƏMƏ MƏNTİQİ ---
+    window.profilAc = function() {
+        let user = auth.currentUser;
+        let isGuest = localStorage.getItem('isGuest') === 'true';
+        
+        if (isGuest || !user) {
+            alert("Siz hazırda qonaq kimi daxil olmusunuz. Hesab məlumatlarını görmək üçün çıxış edib qeydiyyatdan keçin.");
+            return;
+        }
+        
+        // İstifadəçinin emailini vizual olaraq göstəririk
+        document.getElementById('current-user-email').innerText = user.email || "E-mail tapılmadı (Google/Apple)";
+        
+        ayarlariBagla();
+        document.getElementById('profile-overlay').classList.add('aciq');
+    };
+
+    window.profilBagla = function() {
+        document.getElementById('profile-overlay').classList.remove('aciq');
+        document.getElementById('new-pass').value = ""; // Çıxanda şifrə xanasını təmizləyirik ki, gizli qalsın
+    };
+
+    window.profilYenile = function() {
+        let user = auth.currentUser;
+        if(!user) return;
+
+        let newPass = document.getElementById('new-pass').value.trim();
+
+        if (!newPass) { 
+            alert("Zəhmət olmasa yeni şifrəni daxil edin."); 
+            return; 
+        }
+        if (newPass.length < 6) { 
+            alert("Şifrə ən az 6 simvol olmalıdır!"); 
+            return; 
+        }
+
+        // Yalnız şifrəni yeniləyirik
+        user.updatePassword(newPass).then(() => {
+            alert("Şifrəniz uğurla yeniləndi!");
+            profilBagla();
+        }).catch(err => {
+            if (err.code === 'auth/requires-recent-login') {
+                alert("Təhlükəsizlik səbəbi ilə şifrəni yeniləmək üçün hesabdan çıxıb yenidən daxil olmalısınız.");
+            } else {
+                alert("Xəta baş verdi: " + err.message);
+            }
+        });
+    };
+
+    // --- HESABDAN ÇIXIŞ MƏNTİQİ ---
+    window.hesabdanCix = function() {
+        let dilKodu = localStorage.getItem('secilmisDil') || 'az';
+        let mesaj = dilKodu === 'en' ? "Are you sure you want to log out?" : 
+                    dilKodu === 'ru' ? "Вы уверены, что хотите выйти?" : 
+                    dilKodu === 'tr' ? "Çıkış yapmak istediğinize emin misiniz?" : 
+                    "Hesabdan çıxış etmək istədiyinizə əminsiniz?";
+        
+        if(confirm(mesaj)) {
+            auth.signOut().then(() => {
+                localStorage.removeItem('isGuest');
+                localStorage.removeItem('isTourCompleted'); 
+                cariHekayeAdimi = 0; 
+                
+                ayarlariBagla();
+                document.getElementById('auth-overlay').classList.add('aciq');
+            }).catch(err => alert(err.message));
+        }
+    };
+
+</script>
+
+
+</body>
+</html>
